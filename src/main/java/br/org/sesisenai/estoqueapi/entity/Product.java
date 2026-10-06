@@ -38,6 +38,9 @@ public class Product {
     @Column(nullable = false, precision = 10, scale=2)
     private BigDecimal minStockLevel;
 
+    @Column
+    private BigDecimal currentQuantity;
+
     @CreatedDate
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -116,5 +119,13 @@ public class Product {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public BigDecimal getCurrentQuantity() {
+        return currentQuantity;
+    }
+
+    public void setCurrentQuantity(BigDecimal currentQuantity) {
+        this.currentQuantity = currentQuantity;
     }
 }

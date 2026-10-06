@@ -46,8 +46,8 @@ public class UserInviteService {
     }
 
     @Transactional
-    public UserInvite create(UserInviteRequestDTO dto){
-        Optional<User> user = userRepository.findUserByEmail(dto.email());
+    public UserInvite create(UserInviteRequestDTO dto, User loggedUser){
+        Optional<User> user = userRepository.findByEmail(dto.email());
 
         if(user.isPresent()){
             throw new IllegalArgumentException("Não é possível enviar convite, cliente já existe com email: " + dto.email());

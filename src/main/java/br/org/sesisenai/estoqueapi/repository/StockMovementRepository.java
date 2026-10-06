@@ -36,4 +36,8 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
     WHERE sm.product.id = :productId AND sm.type = :type
 """)
     BigDecimal sumQuantityByProductIdAndType(Long productId, TypeStockMovement type);
+
+    List<StockMovement> findByProductId(Long productId);
+
+    boolean existsByProductId(Long id);
 }

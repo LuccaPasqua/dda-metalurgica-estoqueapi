@@ -1,0 +1,49 @@
+package br.org.sesisenai.estoqueapi.controller;
+
+import br.org.sesisenai.estoqueapi.dto.*;
+import br.org.sesisenai.estoqueapi.entity.Product;
+import br.org.sesisenai.estoqueapi.entity.User;
+import br.org.sesisenai.estoqueapi.service.AuthService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponseDTO> login(@Valid @RequestBody LoginRequestDTO dto) {
+        String jwtToken = authService.login(dto.email(), dto.password());
+
+        return ResponseEntity.ok(new LoginResponseDTO(jwtToken));
+    }
+
+    @PostMapping("/invite/accept")
+    public ResponseEntity<Void> acceptInvite(@Valid @RequestBody AuthRegisterViaInviteRequestDTO dto) {
+        authService.registerViaInvite(dto.token(), dto.name(), dto.password());
+
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+//    private ProductResponseDTO toResponseDTO(User user) {
+//        return new ProductResponseDTO(
+//                user.getId(),
+//                user.getName(),
+//                user.getEmail(),
+//                user.getRole(),
+//                user.getPasswordHash(),
+//                user.getCreatedAt()
+//        );
+//    }
+
+}
+

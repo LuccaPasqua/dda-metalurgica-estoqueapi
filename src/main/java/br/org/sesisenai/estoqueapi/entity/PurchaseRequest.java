@@ -22,16 +22,16 @@ public class PurchaseRequest {
     @JoinColumn(name="product_id", nullable = false)
     private Product product;
 
-    @OneToOne(optional = true)
-    @JoinColumn(name="alert_id", nullable = true)
-    private Alert alert;
+    @ManyToOne(optional = false)
+    @JoinColumn(name="supplier_id", nullable = false)
+    private Supplier supplier;
 
     @ManyToOne(optional = false)
     @JoinColumn(name="user_id", nullable = false)
     private User createdBy;
 
     @Column(nullable = false, precision = 10, scale=2)
-    private BigDecimal requestedQuantity;
+    private BigDecimal quantity;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -68,12 +68,12 @@ public class PurchaseRequest {
         this.status = status;
     }
 
-    public BigDecimal getRequestedQuantity() {
-        return requestedQuantity;
+    public BigDecimal getQuantity() {
+        return quantity;
     }
 
-    public void setRequestedQuantity(BigDecimal requestedQuantity) {
-        this.requestedQuantity = requestedQuantity;
+    public void setQuantity(BigDecimal quantity) {
+        this.quantity = quantity;
     }
 
     public User getCreatedBy() {
@@ -84,19 +84,19 @@ public class PurchaseRequest {
         this.createdBy = createdBy;
     }
 
-    public Alert getAlert() {
-        return alert;
-    }
-
-    public void setAlert(Alert alert) {
-        this.alert = alert;
-    }
-
     public Product getProduct() {
         return product;
     }
 
     public void setProduct(Product product) {
         this.product = product;
+    }
+
+    public Supplier getSupplier() {
+        return supplier;
+    }
+
+    public void setSupplier(Supplier supplier) {
+        this.supplier = supplier;
     }
 }

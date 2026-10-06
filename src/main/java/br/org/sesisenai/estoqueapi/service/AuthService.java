@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -20,10 +21,12 @@ public class AuthService {
     private final JwtService jwtService; // Adicionada a dependência do JWT
 
     // Construtor atualizado recebendo todas as dependências
-    public AuthService(UserRepository userRepository,
-                       UserInviteRepository userInviteRepository,
-                       PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+    public AuthService(
+        UserRepository userRepository,
+        UserInviteRepository userInviteRepository,
+        PasswordEncoder passwordEncoder,
+        JwtService jwtService
+    ) {
         this.userRepository = userRepository;
         this.userInviteRepository = userInviteRepository;
         this.passwordEncoder = passwordEncoder;
@@ -31,7 +34,7 @@ public class AuthService {
     }
 
     @Transactional
-    public void registerViaInvite(String token, String name, String rawPassword) {
+    public User registerViaInvite(String token, String name, String rawPassword) {
         // Validar se convite existe
         UserInvite invite = userInviteRepository.findByToken(token)
                 .orElseThrow(() -> new IllegalArgumentException("Convite inválido ou inexistente."));
@@ -50,10 +53,10 @@ public class AuthService {
         newUser.setRole(invite.getRole());
         newUser.setPasswordHash(passwordEncoder.encode(rawPassword)); // Usando a variável corrigida
 
-        userRepository.save(newUser);
-
         invite.setStatus(StatusInviteRequest.APPROVED);
         userInviteRepository.save(invite);
+
+        return userRepository.save(newUser);
     }
 
     @Transactional
