@@ -42,7 +42,7 @@ public class StockMovement {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private MotiveStockMovement motive;
+    private String motive;
 
     @Column(nullable = true)
     private String reference;
@@ -97,14 +97,6 @@ public class StockMovement {
         this.reference = reference;
     }
 
-    public MotiveStockMovement getMotive() {
-        return motive;
-    }
-
-    public void setMotive(MotiveStockMovement motive) {
-        this.motive = motive;
-    }
-
     public PurchaseRequest getPurchaseRequest() {
         return purchaseRequest;
     }
@@ -135,5 +127,13 @@ public class StockMovement {
 
     public void setProduct(Product product) {
         this.product = product;
+    }
+
+    public void setMotive(String motive) {
+        this.motive = motive;
+    }
+
+    public String getMotive() {
+        return motive;
     }
 }

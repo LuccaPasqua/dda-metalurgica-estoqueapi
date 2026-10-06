@@ -22,4 +22,5 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
     Optional<Alert> findByProductIdAndResolvedFalse(Long productId);
 
     long countByResolvedFalse();
+
 }

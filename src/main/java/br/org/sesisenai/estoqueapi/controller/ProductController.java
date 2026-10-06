@@ -4,6 +4,7 @@ import br.org.sesisenai.estoqueapi.dto.ProductRequestDTO;
 import br.org.sesisenai.estoqueapi.dto.ProductResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.Product;
 import br.org.sesisenai.estoqueapi.service.ProductService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,7 +22,7 @@ public class ProductController {
     }
 
     @PostMapping
-    public ResponseEntity<ProductResponseDTO> create(@RequestBody ProductRequestDTO dto) {
+    public ResponseEntity<ProductResponseDTO> create(@Valid @RequestBody ProductRequestDTO dto) {
         Product createProduct = productService.create(dto);
         ProductResponseDTO response = toResponseDTO(createProduct);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);

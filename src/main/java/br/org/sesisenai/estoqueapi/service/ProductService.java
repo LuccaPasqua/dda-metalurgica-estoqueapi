@@ -5,6 +5,7 @@ import br.org.sesisenai.estoqueapi.dto.ProductResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.Manufacturer;
 import br.org.sesisenai.estoqueapi.entity.Product;
 import br.org.sesisenai.estoqueapi.entity.StockMovement;
+import br.org.sesisenai.estoqueapi.exception.ResourceNotFoundException;
 import br.org.sesisenai.estoqueapi.repository.ManufacturerRepository;
 import br.org.sesisenai.estoqueapi.repository.ProductRepository;
 import br.org.sesisenai.estoqueapi.repository.PurchaseRequestRepository;
@@ -37,7 +38,7 @@ public class ProductService {
         }
 
         // Validar se Manufacturer existe
-        Manufacturer manufacturer = manufacturerRepository.findById(dto.manufacturerId()).orElseThrow(() -> new IllegalArgumentException("Fabricante não encontrado com o ID: " + dto.manufacturerId()));
+        Manufacturer manufacturer = manufacturerRepository.findById(dto.manufacturerId()).orElseThrow(() -> new ResourceNotFoundException("Fabricante não encontrado com o ID: " + dto.manufacturerId()));
 
         Product product = new Product();
         product.setName(dto.name());
@@ -62,14 +63,14 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public Product findById(Long id){
-        Product product = productRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Produto não encontrado com o ID:"+ id ));
+        Product product = productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado com o ID:"+ id ));
 
         return product;
     }
 
     @Transactional(readOnly = true)
     public Product findByCode(String code){
-        Product product = productRepository.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Produto não encontrado com o código: "+ code));
+        Product product = productRepository.findByCode(code).orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado com o código: "+ code));
 
         return product;
     }
@@ -83,7 +84,7 @@ public class ProductService {
 
     @Transactional
     public Product update(Long id, ProductRequestDTO dto){
-        Product product = productRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Produto não encontrado com o ID: " + id));
+        Product product = productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado com o ID: " + id));
 
         //Validação: se alterou o código, garantir que outro produto não usa o mesmo código
         if(!product.getCode().equals(dto.code()) && productRepository.existsByCodeAndIdNot(dto.code(), id)) {
@@ -108,11 +109,11 @@ public class ProductService {
         Product product = productRepository.findById(id).orElseThrow(()-> new IllegalArgumentException("Produto não encontrado com ID: "+ id));
 
         // Validar se não tem nenhum purchase request com esse product
-        if(!purchaseRequestRepository.findByProductIdOrderByCreatedAtDesc(id).isEmpty()){
+        if(!purchaseRequestRepository.existsByProductId(id)){
             throw new IllegalArgumentException("Não é possível excluir o produto id: "+ id +". Existe uma requisição de compra com esse produto");
         }
 
-        if(!stockMovementRepository.findByProductIdOrderByCreatedAtDesc(id).isEmpty()){
+        if(!stockMovementRepository.existsByProductId(id)){
             throw new IllegalArgumentException("Não é possível excluir o produto id: "+ id +". Existe um movimento no estoque com esse produto");
         }
         productRepository.delete(product);
