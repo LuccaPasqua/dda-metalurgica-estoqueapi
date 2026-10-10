@@ -5,6 +5,7 @@ import br.org.sesisenai.estoqueapi.dto.PurchaseRequestResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.PurchaseRequest;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.service.PurchaseRequestService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/request")
+@Tag(name="Requisição de compra", description="Gerenciamento das requisições de compra.")
 public class PurchaseRequestController {
 
     private final PurchaseRequestService purchaseRequestService;
@@ -50,7 +52,7 @@ public class PurchaseRequestController {
     }
 
 
-    @PutMapping("/{id/approve")
+    @PutMapping("/{id}/approve")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<PurchaseRequestResponseDTO> approve(@PathVariable Long id){
         PurchaseRequest request = purchaseRequestService.approve(id);

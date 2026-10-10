@@ -40,7 +40,7 @@ public class StockMovement {
     @Column(nullable = false)
     private TypeStockMovement type;
 
-    @Enumerated(EnumType.STRING)
+//    @Enumerated(EnumType.Enum)
     @Column(nullable = false)
     private String motive;
 

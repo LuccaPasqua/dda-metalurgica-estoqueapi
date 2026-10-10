@@ -36,7 +36,8 @@ public class JwtService {
                 .subject(user.getEmail())
                 .claim("id", user.getId())
                 .claim("role", user.getRole().name())
-                .issuedAt(Date.from(expiration))
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(expiration))
                 .signWith(getSignKey())
                 .compact();
     }

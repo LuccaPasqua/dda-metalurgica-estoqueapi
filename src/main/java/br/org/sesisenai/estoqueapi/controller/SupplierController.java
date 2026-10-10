@@ -4,6 +4,7 @@ import br.org.sesisenai.estoqueapi.dto.SupplierRequestDTO;
 import br.org.sesisenai.estoqueapi.dto.SupplierResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.Supplier;
 import br.org.sesisenai.estoqueapi.service.SupplierService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,6 +14,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/suppliers")
+@Tag(name="Supplier", description="Gerenciamento dos fornecedores.")
 public class SupplierController {
     private final SupplierService supplierService;
 
@@ -41,14 +43,14 @@ public class SupplierController {
         return ResponseEntity.ok(toResponseDTO(supplier));
     }
 
-    @PutMapping("/{id")
+    @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<SupplierResponseDTO> update(@PathVariable Long id, @RequestBody SupplierRequestDTO dto){
         Supplier updateSupplier = supplierService.update(id, dto);
         return ResponseEntity.ok(toResponseDTO(updateSupplier));
     }
 
-    @DeleteMapping("/{id")
+    @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Void> delete(@PathVariable Long id){
         supplierService.delete(id);

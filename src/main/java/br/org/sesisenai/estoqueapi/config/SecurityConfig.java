@@ -38,6 +38,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/invite/accept").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/swagger-ui.html").permitAll()
 
                         // Libera o Swagger/OpenAPI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**").permitAll()

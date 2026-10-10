@@ -14,14 +14,13 @@ public interface PurchaseRequestRepository extends JpaRepository<PurchaseRequest
 
     List<PurchaseRequest> findByProductIdOrderByCreatedAtDesc(Long productId);
 
-    List<PurchaseRequest> findByRequestedByUserIdOrderByCreatedAtDesc(Long createdById);
+    List<PurchaseRequest> findByCreatedBy_IdOrderByCreatedAtDesc(Long userId);
 
     List<PurchaseRequest> findByStatusOrderByCreatedAtDesc(StatusPurchaseRequest status);
 
-    List<PurchaseRequest> findByRequestedQuantityGreaterThan(BigDecimal value);
+    List<PurchaseRequest> findByQuantityGreaterThan(BigDecimal value);
 
-    Optional<PurchaseRequest> findByAlertId(Long alertId);
-    boolean existsByAlertIdAndStatus(Long alertId, StatusPurchaseRequest status);
+//    Optional<PurchaseRequest> findByAlertId(Long alertId);
 
     boolean existsByProductIdAndStatus(Long productId, StatusPurchaseRequest status);
 
