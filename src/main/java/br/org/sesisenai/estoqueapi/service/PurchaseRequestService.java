@@ -24,7 +24,7 @@ public class PurchaseRequestService {
     private final SupplierRepository supplierRepository;
     private final StockMovementService stockMovementService;
 
-    public PurchaseRequestService(PurchaseRequestRepository purchaseRequestRepository, ProductRepository productRepository, SupplierRepository supplierRepository, StockMovementService stockMovementService, Long productId, Long supplierId, BigDecimal quantity) {
+    public PurchaseRequestService(PurchaseRequestRepository purchaseRequestRepository, ProductRepository productRepository, SupplierRepository supplierRepository, StockMovementService stockMovementService) {
         this.purchaseRequestRepository = purchaseRequestRepository;
         this.productRepository = productRepository;
         this.supplierRepository = supplierRepository;

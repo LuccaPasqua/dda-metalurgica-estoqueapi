@@ -4,6 +4,7 @@ import br.org.sesisenai.estoqueapi.dto.ProductRequestDTO;
 import br.org.sesisenai.estoqueapi.dto.ProductResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.Product;
 import br.org.sesisenai.estoqueapi.service.ProductService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +14,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/products")
+@Tag(name="Products", description="Gerenciamento dos produtos.")
 public class ProductController {
 
     final private ProductService productService;

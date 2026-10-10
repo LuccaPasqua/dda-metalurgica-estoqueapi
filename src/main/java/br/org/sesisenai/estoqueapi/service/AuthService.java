@@ -3,6 +3,7 @@ package br.org.sesisenai.estoqueapi.service;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.entity.UserInvite;
 import br.org.sesisenai.estoqueapi.enums.StatusInviteRequest;
+import br.org.sesisenai.estoqueapi.exception.ResourceNotFoundException;
 import br.org.sesisenai.estoqueapi.repository.UserInviteRepository;
 import br.org.sesisenai.estoqueapi.repository.UserRepository;
 import br.org.sesisenai.estoqueapi.config.JwtService; // Importe o seu JwtService
@@ -37,7 +38,7 @@ public class AuthService {
     public User registerViaInvite(String token, String name, String rawPassword) {
         // Validar se convite existe
         UserInvite invite = userInviteRepository.findByToken(token)
-                .orElseThrow(() -> new IllegalArgumentException("Convite inválido ou inexistente."));
+                .orElseThrow(() -> new ResourceNotFoundException("Convite inválido ou inexistente."));
 
         //Validar se esta pendente ou expirou
         if(invite.getStatus() != StatusInviteRequest.PENDING){

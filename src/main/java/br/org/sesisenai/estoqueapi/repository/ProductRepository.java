@@ -16,7 +16,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
 //    List<Product> findAllByOrderByNameAsc();
 
-    List<Product> findAllByOrderByCreatedAd();
+    List<Product> findAllByOrderByCreatedAt();
 
 
     List<Product> findAllByManufacturerId(Long manufacturerId);
@@ -32,4 +32,5 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     // Verifica se existe outro produto com o mesmo código, exceto o produto atual que está sendo editado
     boolean existsByCodeAndIdNot(String code, Long id);
+
 }

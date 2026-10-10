@@ -5,6 +5,7 @@ import br.org.sesisenai.estoqueapi.dto.UserInviteResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.entity.UserInvite;
 import br.org.sesisenai.estoqueapi.service.UserInviteService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/invite")
+@Tag(name="Invite", description="Gerenciamento dos convites.")
 public class UserInviteController {
     private final UserInviteService userInviteService;
 

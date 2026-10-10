@@ -5,6 +5,7 @@ import br.org.sesisenai.estoqueapi.dto.StockMovementResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.StockMovement;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.service.StockMovementService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.apache.coyote.Response;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/movements")
+@Tag(name="Movimentações", description="Gerenciamento das movimentações.")
 public class StockMovementController {
 
     private final StockMovementService stockMovementService;

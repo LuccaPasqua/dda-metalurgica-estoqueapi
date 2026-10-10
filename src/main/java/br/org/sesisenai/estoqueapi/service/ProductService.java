@@ -56,7 +56,7 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<Product> findAll(){
-        List<Product> productList = productRepository.findAllByOrderByCreatedAd();
+        List<Product> productList = productRepository.findAllByOrderByCreatedAt();
 
         return productList;
     }

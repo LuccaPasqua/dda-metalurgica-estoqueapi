@@ -3,6 +3,7 @@ package br.org.sesisenai.estoqueapi.controller;
 import br.org.sesisenai.estoqueapi.dto.AlertResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.Alert;
 import br.org.sesisenai.estoqueapi.service.AlertService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/alerts")
 @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+@Tag(name="Alert", description="Gerenciamento dos alertas.")
 public class AlertController {
     private final AlertService alertService;
 

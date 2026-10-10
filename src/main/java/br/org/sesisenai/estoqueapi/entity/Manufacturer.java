@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 @Table(name="manufacturer")
 public class Manufacturer {
 
+    @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     @Column(nullable = false)
     private Long id;
