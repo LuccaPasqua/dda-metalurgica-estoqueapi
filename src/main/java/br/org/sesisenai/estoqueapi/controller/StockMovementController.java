@@ -5,8 +5,12 @@ import br.org.sesisenai.estoqueapi.dto.StockMovementResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.StockAuditDTO;
 import br.org.sesisenai.estoqueapi.entity.StockMovement;
 import br.org.sesisenai.estoqueapi.entity.User;
+import br.org.sesisenai.estoqueapi.enums.MotiveStockMovement;
 import br.org.sesisenai.estoqueapi.enums.MovementType;
+import br.org.sesisenai.estoqueapi.service.CsvExportService;
 import br.org.sesisenai.estoqueapi.service.StockMovementService;
+import br.org.sesisenai.estoqueapi.service.StockMovementService.MovementFilter;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -27,9 +31,11 @@ import java.util.List;
 public class StockMovementController {
 
     private final StockMovementService stockMovementService;
+    private final CsvExportService csvExportService;
 
-    public StockMovementController(StockMovementService stockMovementService) {
+    public StockMovementController(StockMovementService stockMovementService, CsvExportService csvExportService) {
         this.stockMovementService = stockMovementService;
+        this.csvExportService = csvExportService;
     }
 
     @PostMapping
@@ -37,24 +43,44 @@ public class StockMovementController {
             @Valid @RequestBody StockMovementRequestDTO dto,
             @AuthenticationPrincipal User loggedUser
     ){
-        StockMovement movement = stockMovementService.create(dto, loggedUser);
-        return ResponseEntity.status(HttpStatus.CREATED).body(toResponseDTO(movement));
+        StockMovement movement = stockMovementService.register(dto, loggedUser);
+        return ResponseEntity.status(HttpStatus.CREATED).body(StockMovementResponseDTO.from(movement));
     }
 
     @GetMapping
+    @Operation(summary = "Histórico de movimentações com filtros opcionais e paginação")
     public ResponseEntity<Page<StockMovementResponseDTO>> search(
             @RequestParam(required = false) Long productId,
             @RequestParam(required = false) MovementType type,
+            @RequestParam(required = false) MotiveStockMovement motive,
             @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
-        Page<StockMovementResponseDTO> list = stockMovementService
-                .search(productId, type, userId, from, to, page, size)
-                .map(this::toResponseDTO);
+        MovementFilter filter = new MovementFilter(productId, type, motive, userId, q, from, to);
+        Page<StockMovementResponseDTO> list = stockMovementService.search(filter, page, size)
+                .map(StockMovementResponseDTO::from);
         return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/export")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @Operation(summary = "Exporta o histórico filtrado em CSV (relatório de movimentação)")
+    public ResponseEntity<byte[]> export(
+            @RequestParam(required = false) Long productId,
+            @RequestParam(required = false) MovementType type,
+            @RequestParam(required = false) MotiveStockMovement motive,
+            @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+    ) {
+        MovementFilter filter = new MovementFilter(productId, type, motive, userId, q, from, to);
+        return csvExportService.movements(stockMovementService.searchForExport(filter))
+                .toResponse("movimentacoes-" + LocalDate.now() + ".csv");
     }
 
     @GetMapping("/product/{productId}")
@@ -64,30 +90,15 @@ public class StockMovementController {
         @RequestParam(defaultValue = "10") int size
     ) {
         Page<StockMovementResponseDTO> result = stockMovementService.findAllByProductId(productId, page, size)
-                .map(this::toResponseDTO);
+                .map(StockMovementResponseDTO::from);
 
         return ResponseEntity.ok(result);
     }
 
     @GetMapping("/audit")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @Operation(summary = "Compara o saldo gravado com a soma das movimentações de cada produto")
     public ResponseEntity<List<StockAuditDTO>> audit(){
         return ResponseEntity.ok(stockMovementService.auditStock());
     }
-
-
-
-    private StockMovementResponseDTO toResponseDTO(StockMovement stockMovement){
-        return new StockMovementResponseDTO(
-                stockMovement.getId(),
-                stockMovement.getProduct().getName(),
-                stockMovement.getUser().getName(),
-                stockMovement.getSupplier() != null ? stockMovement.getSupplier().getName() : null,
-                stockMovement.getType(),
-                stockMovement.getMotive(),
-                stockMovement.getQuantity(),
-                stockMovement.getCreatedAt()
-        );
-    }
-
 }

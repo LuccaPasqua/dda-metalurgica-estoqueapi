@@ -20,6 +20,11 @@ public class Product {
     @JoinColumn(name="manufacturer_id", nullable = false)
     private Manufacturer manufacturer;
 
+    // Fornecedor sugerido nos pedidos de reposição (opcional).
+    @ManyToOne
+    @JoinColumn(name="preferred_supplier_id", nullable = true)
+    private Supplier preferredSupplier;
+
     @Column(nullable = false)
     private String name;
 
@@ -68,6 +73,14 @@ public class Product {
 
     public void setManufacturer(Manufacturer manufacturer) {
         this.manufacturer = manufacturer;
+    }
+
+    public Supplier getPreferredSupplier() {
+        return preferredSupplier;
+    }
+
+    public void setPreferredSupplier(Supplier preferredSupplier) {
+        this.preferredSupplier = preferredSupplier;
     }
 
     public String getDescription() {

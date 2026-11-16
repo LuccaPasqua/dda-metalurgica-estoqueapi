@@ -10,15 +10,12 @@ import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.List;
 
-
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long> {
+
     Optional<Product> findByCode(String code);
 
-//    List<Product> findAllByOrderByNameAsc();
-
     List<Product> findAllByOrderByCreatedAt();
-
 
     List<Product> findAllByManufacturerId(Long manufacturerId);
 
@@ -34,6 +31,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     // Verifica se existe outro produto com o mesmo código, exceto o produto atual que está sendo editado
     boolean existsByCodeAndIdNot(String code, Long id);
 
+    long countByPreferredSupplierId(Long supplierId);
+
    @Query("""
     SELECT p FROM Product p
     WHERE LOWER(p.code) LIKE LOWER(CONCAT('%', :term, '%'))
@@ -43,4 +42,18 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     """)
     List<Product> search(@Param("term") String term);
 
+    // Produtos monitorados (mínimo > 0) com saldo até o limiar de atenção (mínimo × fator).
+    // A separação entre crítico e atenção é feita por StockStatus, para a regra ficar num lugar só.
+    @Query("""
+    SELECT p FROM Product p
+    WHERE p.minStockLevel > 0
+      AND p.currentQuantity <= p.minStockLevel * :factor
+    """)
+    List<Product> findAtOrBelowAttentionLevel(@Param("factor") BigDecimal factor);
+
+    @Query("SELECT COALESCE(SUM(p.currentQuantity), 0) FROM Product p")
+    BigDecimal sumCurrentQuantity();
+
+    @Query("SELECT COALESCE(SUM(p.currentQuantity * p.unitCost), 0) FROM Product p")
+    BigDecimal sumStockValue();
 }

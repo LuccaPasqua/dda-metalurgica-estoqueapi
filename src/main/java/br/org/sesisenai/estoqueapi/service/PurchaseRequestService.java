@@ -31,13 +31,15 @@ public class PurchaseRequestService {
         this.stockMovementService = stockMovementService;
     }
 
-    // Retorna todas as solicitações (útil para relatórios e listagem geral)
+    // Lista as solicitações (mais recentes primeiro), com filtro opcional de status.
     @Transactional(readOnly = true)
-    public List<PurchaseRequest> findAll() {
-        return purchaseRequestRepository.findAll();
+    public List<PurchaseRequest> findAll(StatusPurchaseRequest status) {
+        if (status != null) {
+            return purchaseRequestRepository.findByStatusOrderByCreatedAtDesc(status);
+        }
+        return purchaseRequestRepository.findAllByOrderByCreatedAtDesc();
     }
 
-    // Retorna uma solicitação específica pelo ID
     @Transactional(readOnly = true)
     public PurchaseRequest findById(Long id) {
         return purchaseRequestRepository.findById(id)
@@ -50,10 +52,9 @@ public class PurchaseRequestService {
                 .orElseThrow(()-> new ResourceNotFoundException("Produto não encontrado."));
 
         Supplier supplier = supplierRepository.findById(dto.supplierId())
-                .orElseThrow(() -> new ResourceNotFoundException("Supplier não encontrado!"));
+                .orElseThrow(() -> new ResourceNotFoundException("Fornecedor não encontrado."));
 
         PurchaseRequest request = new PurchaseRequest();
-
         request.setProduct(product);
         request.setSupplier(supplier);
         request.setCreatedBy(loggedUser);
@@ -63,10 +64,19 @@ public class PurchaseRequestService {
         return purchaseRequestRepository.save(request);
     }
 
+    // "Gerar pedidos" a partir da sugestão de reposição: tudo ou nada.
+    // Se um item falhar (produto/fornecedor inexistente), nenhuma solicitação é criada.
+    @Transactional
+    public List<PurchaseRequest> createBatch(List<PurchaseRequestRequestDTO> items, User loggedUser) {
+        return items.stream()
+                .map(item -> create(item, loggedUser))
+                .toList();
+    }
+
     @Transactional
     public PurchaseRequest approve(Long id) {
         PurchaseRequest request = purchaseRequestRepository.findById(id)
-                .orElseThrow(() ->  new ResourceNotFoundException("Purchase request não encontrada"));
+                .orElseThrow(() ->  new ResourceNotFoundException("Requisição de compra não encontrada."));
 
         if(request.getStatus() != StatusPurchaseRequest.PENDING){
             throw new IllegalArgumentException("Apenas solicitações pendentes podem ser aprovadas.");
@@ -76,13 +86,14 @@ public class PurchaseRequestService {
         return purchaseRequestRepository.save(request);
     }
 
+    // Recebimento: marca como recebida e gera a entrada no estoque, vinculada à compra.
     @Transactional
     public PurchaseRequest receiveItem(Long id, User loggedUser){
         PurchaseRequest request = purchaseRequestRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Não existe requisição de compra com o ID: "+ id));
 
         if(request.getStatus() != StatusPurchaseRequest.APPROVED){
-            throw new IllegalArgumentException("Apenas requisições de compras aprovadas podem ser entregues!");
+            throw new IllegalArgumentException("Apenas requisições de compras aprovadas podem ser recebidas!");
         }
 
         request.setStatus(StatusPurchaseRequest.RECEIVED);
@@ -101,10 +112,9 @@ public class PurchaseRequestService {
         stockMovementService.create(movementDTO, loggedUser);
 
         return request;
-
     }
 
-    @Transactional 
+    @Transactional
     public PurchaseRequest cancelPurchaseRequest(Long id){
         PurchaseRequest purchaseRequest = purchaseRequestRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Não existe requisição de compra com o ID: "+ id));
@@ -118,14 +128,7 @@ public class PurchaseRequestService {
 
         purchaseRequest.setStatus(StatusPurchaseRequest.CANCELLED);
         purchaseRequestRepository.save(purchaseRequest);
+
         return purchaseRequest;
     }
 }
-
-
-
-
-
-
-
-

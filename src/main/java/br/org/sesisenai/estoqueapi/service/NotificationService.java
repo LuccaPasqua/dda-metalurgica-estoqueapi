@@ -3,7 +3,6 @@ package br.org.sesisenai.estoqueapi.service;
 import java.util.List;
 
 import org.springframework.security.access.AccessDeniedException;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,7 +13,6 @@ import br.org.sesisenai.estoqueapi.repository.NotificationRepository;
 
 @Service 
 public class NotificationService {
-   
    private final NotificationRepository notificationRepository;
 
    public NotificationService(
@@ -46,5 +44,10 @@ public class NotificationService {
       notificationRepository.save(notification);
 
       return notification;
+   }
+
+   @Transactional
+   public int markAllAsRead(User loggedUser){
+      return notificationRepository.markAllAsReadByUserId(loggedUser.getId());
    }
 }

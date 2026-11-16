@@ -2,8 +2,8 @@ package br.org.sesisenai.estoqueapi.controller;
 
 import br.org.sesisenai.estoqueapi.dto.ProductRequestDTO;
 import br.org.sesisenai.estoqueapi.dto.ProductResponseDTO;
-import br.org.sesisenai.estoqueapi.entity.Product;
 import br.org.sesisenai.estoqueapi.service.ProductService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -28,17 +28,14 @@ public class ProductController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ProductResponseDTO> create(@Valid @RequestBody ProductRequestDTO dto) {
-        Product createProduct = productService.create(dto);
-        ProductResponseDTO response = toResponseDTO(createProduct);
+        ProductResponseDTO response = ProductResponseDTO.from(productService.create(dto));
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping
     public ResponseEntity<List<ProductResponseDTO>> findAll(){
-        List<Product> products = productService.findAll();
-
-        List<ProductResponseDTO> responseList = products.stream()
-                .map(this::toResponseDTO)
+        List<ProductResponseDTO> responseList = productService.findAll().stream()
+                .map(ProductResponseDTO::from)
                 .toList();
 
         return ResponseEntity.ok(responseList);
@@ -46,22 +43,20 @@ public class ProductController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ProductResponseDTO> findById(@PathVariable Long id){
-        Product product = productService.findById(id);
-        ProductResponseDTO response = toResponseDTO(product);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ProductResponseDTO.from(productService.findById(id)));
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Busca por código, nome ou descrição (vazio lista todos)")
     public ResponseEntity<List<ProductResponseDTO>> search(
         @RequestParam(required = false) String q
     ){
         List<ProductResponseDTO> responseList = productService.search(q).stream()
-            .map(this::toResponseDTO)
+            .map(ProductResponseDTO::from)
             .toList();
 
         return ResponseEntity.ok(responseList);
     }
-
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
@@ -69,9 +64,7 @@ public class ProductController {
             @PathVariable Long id,
             @Valid @RequestBody ProductRequestDTO dto)
     {
-        Product updateProduct = productService.update(id, dto);
-        ProductResponseDTO response = toResponseDTO(updateProduct);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ProductResponseDTO.from(productService.update(id, dto)));
     }
 
     @DeleteMapping("/{id}")
@@ -79,22 +72,5 @@ public class ProductController {
     public ResponseEntity<Void> delete(@PathVariable Long id){
         productService.delete(id);
         return ResponseEntity.noContent().build();
-    }
-
-
-    private ProductResponseDTO toResponseDTO(Product product) {
-        return new ProductResponseDTO(
-                product.getId(),
-                product.getName(),
-                product.getDescription(),
-                product.getCode(),
-                product.getUnitOfMeasurement(),
-                product.getUnitCost(),
-                product.getMinStockLevel(),
-                product.getManufacturer() != null ? product.getManufacturer().getId() : null,
-                product.getManufacturer() != null ? product.getManufacturer().getName() : null,
-                product.getCreatedAt(),
-                product.getCurrentQuantity()
-        );
     }
 }

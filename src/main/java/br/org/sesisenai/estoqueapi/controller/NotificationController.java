@@ -11,16 +11,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.org.sesisenai.estoqueapi.dto.NotificationResponseDTO;
-import br.org.sesisenai.estoqueapi.entity.Notification;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.service.NotificationService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-@RestController 
+@RestController
 @RequestMapping("/api/notifications")
 @Tag(name="Notifications", description="Gerenciamento das notificações.")
 public class NotificationController {
-   private NotificationService notificationService;
+   private final NotificationService notificationService;
 
    public NotificationController(
       NotificationService notificationService
@@ -32,10 +31,8 @@ public class NotificationController {
    public ResponseEntity<List<NotificationResponseDTO>> findAll(
       @AuthenticationPrincipal User loggedUser
    ){
-      List<Notification> notifications = notificationService.findAllFromUser(loggedUser);
-
-      List<NotificationResponseDTO> responseList = notifications.stream()
-         .map(this::toResponseDTO)
+      List<NotificationResponseDTO> responseList = notificationService.findAllFromUser(loggedUser).stream()
+         .map(NotificationResponseDTO::from)
          .toList();
 
       return ResponseEntity.ok(responseList);
@@ -57,16 +54,11 @@ public class NotificationController {
       return ResponseEntity.noContent().build();
    }
 
-   private NotificationResponseDTO toResponseDTO(Notification n){
-      return new NotificationResponseDTO(
-         n.getId(),
-         n.getAlert().getId(),
-         n.getAlert().getProduct().getId(),
-         n.getAlert().getProduct().getName(),
-         n.getAlert().getQuantityAtTrigger(),
-         n.getAlert().getMinStockLevelAtTrigger(),
-         n.getRead(),
-         n.getSentAt()
-      );
+   @PatchMapping("/read-all")
+   public ResponseEntity<Void> markAllAsRead(
+      @AuthenticationPrincipal User loggedUser
+   ){
+      notificationService.markAllAsRead(loggedUser);
+      return ResponseEntity.noContent().build();
    }
 }

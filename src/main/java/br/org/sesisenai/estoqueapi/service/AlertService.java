@@ -3,12 +3,10 @@ package br.org.sesisenai.estoqueapi.service;
 import br.org.sesisenai.estoqueapi.entity.Alert;
 import br.org.sesisenai.estoqueapi.entity.Notification;
 import br.org.sesisenai.estoqueapi.entity.Product;
-import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.enums.RoleUser;
 import br.org.sesisenai.estoqueapi.repository.AlertRepository;
 import br.org.sesisenai.estoqueapi.repository.NotificationRepository;
 import br.org.sesisenai.estoqueapi.repository.UserRepository;
-
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -34,20 +32,21 @@ public class AlertService {
         this.userRepository = userRepository;
     }
 
+    // Chamado sempre que o saldo ou o mínimo de um produto mudam (movimentação, cadastro e edição).
     @Transactional 
     public void processStockLevel(Product product) {
-        // 1. Aborta se não há controle de estoque mínimo configurado para este produto
-        // Sem controle de estoque mínimo
-        if (product.getMinStockLevel() == null || product.getMinStockLevel().compareTo(BigDecimal.ZERO) == 0) {
+        // Sem controle de estoque mínimo (mínimo zero): o produto não é monitorado.
+        // Se havia um alerta aberto, ele é encerrado. Mesma regra do StockStatus.
+        if (product.getMinStockLevel() == null || product.getMinStockLevel().signum() <= 0) {
             alertRepository.findByProductIdAndResolvedAtNull(product.getId())
                 .ifPresent(alert -> alert.setResolvedAt(LocalDateTime.now()));
-
-
             return;
         }
 
+        BigDecimal currentQuantity = product.getCurrentQuantity() != null ? product.getCurrentQuantity() : BigDecimal.ZERO;
+
         // Verifica a saúde do estoque: atual <= mínimo?
-        boolean isStockLow = product.getCurrentQuantity().compareTo(product.getMinStockLevel()) <= 0;
+        boolean isStockLow = currentQuantity.compareTo(product.getMinStockLevel()) <= 0;
 
         if (isStockLow) {
             // ==========================================
@@ -62,26 +61,20 @@ public class AlertService {
             Alert newAlert = new Alert();
             newAlert.setProduct(product);
             newAlert.setMinStockLevelAtTrigger(product.getMinStockLevel());
-            newAlert.setQuantityAtTrigger(product.getCurrentQuantity());
+            newAlert.setQuantityAtTrigger(currentQuantity);
             newAlert.setResolvedAt(null);
             newAlert.setTriggeredAt(LocalDateTime.now());
 
             Alert savedAlert = alertRepository.save(newAlert);
-
             createNotification(savedAlert);
-
         } else {
             // ==========================================
             // CENÁRIO 2: ESTOQUE SAUDÁVEL (Resolver Alerta)
             // ==========================================
-
-            // Busca se há um alerta que ficou aberto no passado
             Optional<Alert> openAlert = alertRepository.findByProductIdAndResolvedAtNull(product.getId());
 
-            // Se encontrou, muda o status para resolvido
             openAlert.ifPresent(alert -> {
                 alert.setResolvedAt(LocalDateTime.now());
-
                 alertRepository.save(alert);
             });
         }
@@ -94,7 +87,7 @@ public class AlertService {
 
     @Transactional(readOnly = true)
     public List<Alert> findActiveAlerts(){
-        return alertRepository.findByResolvedAtIsNull();
+        return alertRepository.findByResolvedAtIsNullOrderByTriggeredAtDesc();
     }
 
     @Transactional(readOnly = true)
@@ -102,10 +95,17 @@ public class AlertService {
         return alertRepository.countByResolvedAtNull();
     }
 
+    // Usado ao excluir um produto (só permitido quando ele não tem movimentações nem compras).
+    @Transactional
+    public void deleteAllForProduct(Long productId) {
+        notificationRepository.deleteByAlertProductId(productId);
+        alertRepository.deleteByProductId(productId);
+    }
 
+    // Avisa gestores e administradores ativos.
     private void createNotification(Alert newAlert){
         List<Notification> notifications = userRepository
-            .findByRoleIn(List.of(RoleUser.ADMIN, RoleUser.MANAGER))
+            .findByRoleInAndDeactivatedAtIsNull(List.of(RoleUser.ADMIN, RoleUser.MANAGER))
             .stream()
             .map(user -> {
                 Notification n = new Notification();
@@ -117,5 +117,4 @@ public class AlertService {
 
         notificationRepository.saveAll(notifications);
     }
-
 }

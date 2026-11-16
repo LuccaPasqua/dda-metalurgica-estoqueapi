@@ -1,7 +1,6 @@
 package br.org.sesisenai.estoqueapi.controller;
 
 import br.org.sesisenai.estoqueapi.dto.AlertResponseDTO;
-import br.org.sesisenai.estoqueapi.entity.Alert;
 import br.org.sesisenai.estoqueapi.service.AlertService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -24,10 +23,10 @@ public class AlertController {
     }
 
     @GetMapping
-    public ResponseEntity<List<AlertResponseDTO>> findALl(){
+    public ResponseEntity<List<AlertResponseDTO>> findAll(){
         List<AlertResponseDTO> list = alertService.findAll()
                 .stream()
-                .map(this::toResponseDTO)
+                .map(AlertResponseDTO::from)
                 .toList();
 
         return ResponseEntity.ok(list);
@@ -37,28 +36,14 @@ public class AlertController {
     public ResponseEntity<List<AlertResponseDTO>> findActiveAlerts() {
         List <AlertResponseDTO> list = alertService.findActiveAlerts()
                 .stream()
-                .map(this::toResponseDTO)
+                .map(AlertResponseDTO::from)
                 .toList();
 
         return ResponseEntity.ok(list);
     }
 
-
     @GetMapping("/count-active")
     public ResponseEntity<Long> countActive(){
         return ResponseEntity.ok(alertService.countActiveAlerts());
-    }
-
-
-    private AlertResponseDTO toResponseDTO(Alert alert){
-        return new AlertResponseDTO(
-                alert.getId(),
-                alert.getProduct().getId(),
-                alert.getProduct().getName(),
-                alert.getMinStockLevelAtTrigger(),
-                alert.getQuantityAtTrigger(),
-                alert.getResolvedAt(),
-                alert.getTriggeredAt()
-        );
     }
 }
