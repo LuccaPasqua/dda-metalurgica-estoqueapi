@@ -35,7 +35,8 @@ public class User {
 
     private LocalDateTime deactivatedAt;
 
-
+    // Momento da última troca/redefinição de senha. Tokens emitidos antes disso são recusados.
+    private LocalDateTime passwordChangedAt;
 
     public User() {
     }
@@ -95,5 +96,13 @@ public class User {
 
     public void setDeactivatedAt(LocalDateTime deactivatedAt) {
         this.deactivatedAt = deactivatedAt;
+    }
+
+    public LocalDateTime getPasswordChangedAt() {
+        return passwordChangedAt;
+    }
+
+    public void setPasswordChangedAt(LocalDateTime passwordChangedAt) {
+        this.passwordChangedAt = passwordChangedAt;
     }
 }

@@ -15,12 +15,10 @@ import br.org.sesisenai.estoqueapi.enums.RoleUser;
 import br.org.sesisenai.estoqueapi.exception.ResourceNotFoundException;
 import br.org.sesisenai.estoqueapi.repository.UserRepository;
 
-// GET Listar todos os usuários /user
-
-@Service 
+@Service
 public class UserService {
 
-   private UserRepository userRepository;
+   private final UserRepository userRepository;
 
    public UserService(
       UserRepository userRepository
@@ -29,36 +27,61 @@ public class UserService {
    }
 
    @Transactional(readOnly = true)
-   public Page<User> search(int page, int size){
-      size = Math.min(100, size);
-      Pageable pageable = PageRequest.of(page, size, Sort.by("name"));
+   public Page<User> search(String term, int page, int size){
+      size = Math.min(100, Math.max(1, size));
+      Pageable pageable = PageRequest.of(Math.max(0, page), size, Sort.by("name"));
 
-      return userRepository.findAll(pageable);
+      if(term == null || term.isBlank()){
+         return userRepository.findAll(pageable);
+      }
+      return userRepository.search(term.trim(), pageable);
    }
 
-   @Transactional 
-   public void deactivate(Long id, User loggedUser){
-      User user = userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Não foi possível encontrar um usuário com id: "+ id));
+   @Transactional(readOnly = true)
+   public User findById(Long id){
+      return userRepository.findById(id)
+         .orElseThrow(() -> new ResourceNotFoundException("Não foi possível encontrar um usuário com id: "+ id));
+   }
 
-      if(user.getId().equals(loggedUser.getId())){
-         throw new IllegalArgumentException("Você não pode desativar a si mesmo.");
-      }
+   @Transactional
+   public void deactivate(Long id, User loggedUser){
+      User user = findById(id);
+      assertCanManage(user, loggedUser);
 
       if(user.getDeactivatedAt() != null){
          throw new IllegalArgumentException("Este usuário já está desativado.");
       }
 
-      boolean allowed = switch(user.getRole()){
+      user.setDeactivatedAt(LocalDateTime.now());
+   }
+
+   @Transactional
+   public void reactivate(Long id, User loggedUser){
+      User user = findById(id);
+      assertCanManage(user, loggedUser);
+
+      if(user.getDeactivatedAt() == null){
+         throw new IllegalArgumentException("Este usuário já está ativo.");
+      }
+
+      user.setDeactivatedAt(null);
+   }
+
+   // Regra única de hierarquia, usada para desativar, reativar e gerar link de redefinição de senha:
+   // ninguém gerencia a si mesmo nem um ADMIN; gestor gerencia operadores; admin gerencia operadores e gestores.
+   public void assertCanManage(User target, User loggedUser){
+      if(target.getId().equals(loggedUser.getId())){
+         throw new IllegalArgumentException("Você não pode executar esta ação no seu próprio usuário.");
+      }
+
+      boolean allowed = switch(target.getRole()){
          case OPERATOR -> true;
          case MANAGER -> loggedUser.getRole() == RoleUser.ADMIN;
          case ADMIN -> false;
       };
 
       if(!allowed){
-         throw new AccessDeniedException("Você não tem permissão para desativar este usuário.");
+         throw new AccessDeniedException("Você não tem permissão para gerenciar este usuário.");
       }
-
-
-      user.setDeactivatedAt(LocalDateTime.now());
    }
 }

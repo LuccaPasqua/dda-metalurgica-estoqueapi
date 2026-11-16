@@ -1,48 +1,36 @@
 package br.org.sesisenai.estoqueapi.security;
 
-import java.time.Instant;
-
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 
-import io.jsonwebtoken.io.IOException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 
-import com.fasterxml.jackson.core.exc.StreamWriteException;
-import com.fasterxml.jackson.databind.DatabindException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import br.org.sesisenai.estoqueapi.exception.StandardError;
-
+// 401 = "faça login de novo" (o frontend usa esse status para encerrar a sessão).
 @Component
 public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
-   private final ObjectMapper objectMapper;
+    private final JsonErrorWriter errorWriter;
 
-   public CustomAuthenticationEntryPoint(ObjectMapper objectMapper){
-      this.objectMapper = objectMapper;
-   }
+    public CustomAuthenticationEntryPoint(JsonErrorWriter errorWriter) {
+        this.errorWriter = errorWriter;
+    }
 
-   @Override
-   public void commence(
-      HttpServletRequest request, 
-      HttpServletResponse response,
-      org.springframework.security.core.AuthenticationException authException
-   ) throws IOException, StreamWriteException, DatabindException, java.io.IOException {
-     StandardError err = new StandardError(
-         Instant.now(),
-         HttpStatus.UNAUTHORIZED.value(),
-         "Não autenticado",
-         "Autenticação necessária ou token inválido.",
-         request.getRequestURI()
-     );
-
-     response.setStatus(HttpStatus.UNAUTHORIZED.value());
-     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-     response.setCharacterEncoding("UTF-8");
-     objectMapper.writeValue(response.getWriter(), err);
-   }
+    @Override
+    public void commence(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            AuthenticationException authException
+    ) throws IOException {
+        errorWriter.write(
+                request,
+                response,
+                HttpStatus.UNAUTHORIZED,
+                "Não autenticado",
+                "Autenticação necessária ou sessão expirada."
+        );
+    }
 }

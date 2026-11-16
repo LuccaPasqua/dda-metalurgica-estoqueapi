@@ -10,7 +10,11 @@ public interface UserInviteRepository extends JpaRepository<UserInvite, Long> {
 
     List<UserInvite> findByEmail(String email);
 
+    List<UserInvite> findByEmailIgnoreCase(String email);
+
     List<UserInvite> findAllByOrderByCreatedAt();
+
+    List<UserInvite> findAllByOrderByCreatedAtDesc();
 
     List<UserInvite> findAllByEmailContainingIgnoreCase(String email);
 

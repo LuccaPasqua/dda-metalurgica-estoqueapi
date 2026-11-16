@@ -6,11 +6,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public record UserInviteRequestDTO(
-
         @NotBlank @Email
         String email,
 
         @NotNull
         RoleUser role
 ) {
+    public UserInviteRequestDTO {
+        email = email != null ? email.trim() : null;
+    }
 }

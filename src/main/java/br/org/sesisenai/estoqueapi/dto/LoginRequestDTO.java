@@ -9,4 +9,9 @@ public record LoginRequestDTO(
 
         @NotBlank
         String password
-) {}
+) {
+    // Espaços digitados sem querer não podem reprovar a validação do e-mail.
+    public LoginRequestDTO {
+        email = email != null ? email.trim() : null;
+    }
+}
