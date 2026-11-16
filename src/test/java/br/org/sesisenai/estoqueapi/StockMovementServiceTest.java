@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 public class StockMovementServiceTest {
@@ -80,5 +81,26 @@ public class StockMovementServiceTest {
       assertThat(product.getCurrentQuantity()).isEqualByComparingTo("3");
       verify(stockMovementRepository, never()).save(any());
       verify(alertService, never()).processStockLevel(any());
+   }
+
+   @Test
+   void motivoQueNaoCombinaComOTipoELancaErro() {
+      StockMovementRequestDTO dto = new StockMovementRequestDTO(
+         1L, null, null, MovementType.OUT, MotiveStockMovement.PURCHASE, null, new BigDecimal("1"));
+
+      assertThrows(IllegalArgumentException.class, () -> service.create(dto, new User()));
+
+      verifyNoInteractions(productRepository, stockMovementRepository, alertService);
+   }
+
+   @Test
+   void lancamentoManualNaoAceitaVinculoComCompra() {
+      // Evita entrada em dobro: a entrada de uma compra só nasce pelo "receber" da requisição.
+      StockMovementRequestDTO dto = new StockMovementRequestDTO(
+         1L, 2L, 99L, MovementType.IN, MotiveStockMovement.PURCHASE, "NF-1", new BigDecimal("5"));
+
+      assertThrows(IllegalArgumentException.class, () -> service.register(dto, new User()));
+
+      verifyNoInteractions(productRepository, stockMovementRepository, purchaseRequestRepository, alertService);
    }
 }
