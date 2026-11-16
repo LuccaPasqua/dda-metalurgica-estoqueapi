@@ -1,20 +1,142 @@
-# DDA Stock
+# DDA Stock — API (estoqueapi)
 
-Run:
+API REST do sistema de controle de estoque de pastilhas industriais da DDA Metalúrgica.
+Spring Boot 3.3 · Java 17 · PostgreSQL · Spring Security com JWT.
 
-| docker compose up -d
+O frontend (React) fica no repositório **DDA-Stock**.
 
+## Como rodar
 
-## Entities
+1. Copie `.env.example` para `.env` e preencha as variáveis (veja a tabela abaixo).
+2. Suba o banco:
+   ```bash
+   docker compose up -d
+   ```
+3. Rode a API (as variáveis precisam estar no ambiente; o Spring não lê o `.env` sozinho):
+   ```bash
+   export $(grep -v '^#' .env | xargs) && ./mvnw spring-boot:run
+   ```
+   Ou use o perfil `local` (`SPRING_PROFILES_ACTIVE=local`) com um `src/main/resources/application-local.properties`
+   (fora do Git) contendo os valores de desenvolvimento.
+4. Documentação interativa: <http://localhost:8080/swagger-ui/index.html>
 
+### Primeiro acesso
 
+Na primeira inicialização é criado um administrador com `ADMIN_EMAIL` / `ADMIN_PASSWORD` (só se ele ainda não existir;
+a senha de um admin existente nunca é sobrescrita). Os demais usuários entram por **convite** gerado pelo admin.
 
+### Dados de demonstração
 
-## Variáveis necessárias
-DB_PASSWORD
-JWT_SECRET
-ADMIN_EMAIL      (opcional)
-ADMIN_PASSWORD   (opcional)
-FRONTEND_URL
+Com o banco **vazio**, `SEED_DEMO_DATA=true` cria fabricantes, fornecedores, 10 pastilhas e cerca de 60 dias de
+movimentações (com alertas e compras), útil para apresentar os relatórios. Definindo também `SEED_DEMO_PASSWORD`, são
+criados `gestor@dda.local` (gestor) e `operador@dda.local` (operador) com essa senha.
 
+### Testes
 
+```bash
+./mvnw test
+```
+
+Os testes usam o perfil `test` com banco H2 em memória, então não precisam do PostgreSQL. Incluem as regras de estoque
+(status, alertas, reposição, motivo × tipo) e a cadeia de segurança (401/403, cookie, CSRF, CORS).
+
+## Variáveis de ambiente
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `DB_PASSWORD` | sim | Senha do PostgreSQL (também usada pelo `docker-compose.yml`) |
+| `DB_URL` / `DB_USERNAME` | não | Padrão `jdbc:postgresql://localhost:5432/metalurgica_db` / `root` |
+| `JWT_SECRET` | sim | Segredo do JWT, **mínimo de 32 caracteres** (ex.: `openssl rand -base64 48`) |
+| `JWT_EXPIRATION_HOURS` | não | Validade da sessão (padrão 24) |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | não | Primeiro administrador |
+| `FRONTEND_URL` | não | Endereço do frontend (padrão `http://localhost:5173`); usado nos links de convite e de redefinição de senha |
+| `CORS_ALLOWED_ORIGINS` | não | Origens liberadas, separadas por vírgula (padrão: `FRONTEND_URL`) |
+| `COOKIE_SECURE` | não | `true` (padrão) exige HTTPS; use `false` em desenvolvimento local |
+| `COOKIE_SAME_SITE` | não | `Strict` (padrão). Use `None` só se front e API estiverem em domínios diferentes |
+| `APP_TIMEZONE` | não | Fuso das datas (padrão `America/Sao_Paulo`) |
+| `SEED_DEMO_DATA` / `SEED_DEMO_PASSWORD` | não | Dados de demonstração (ver acima) |
+
+## Autenticação e segurança
+
+- **Navegador:** `POST /api/auth/login` grava o JWT num cookie `dda_session` **HttpOnly** (o JavaScript não consegue
+  ler o token, o que protege contra roubo por XSS), `SameSite=Strict` e `Secure` em produção. `GET /api/auth/me`
+  devolve o usuário da sessão e `POST /api/auth/logout` encerra.
+- **Integrações (Swagger, ERP):** `POST /api/auth/token` devolve o token no corpo; envie no header
+  `Authorization: Bearer <token>`. No Swagger, use esse endpoint e clique em *Authorize*.
+- **CSRF:** requisições que alteram dados e usam o cookie precisam do cabeçalho `X-Requested-With: XMLHttpRequest`
+  (o frontend envia sempre). Somado ao `SameSite=Strict` e ao CORS restrito, impede que outro site dispare ações
+  em nome do usuário.
+- **CORS:** liberado só para as origens configuradas, com credenciais.
+- **Força bruta:** 5 senhas erradas para o mesmo e-mail/IP bloqueiam o login por 15 minutos (HTTP 429).
+- **Sessões:** trocar ou redefinir a senha invalida as sessões abertas em outros dispositivos; usuário desativado
+  perde o acesso na hora.
+- **Erros:** sempre em JSON no formato `{ timestamp, status, error, message, path }` (401 = entrar de novo,
+  403 = sem permissão, 404/405/415 nunca viram 500).
+
+## Permissões
+
+| Ação | Operador | Gestor | Admin |
+|---|:-:|:-:|:-:|
+| Dashboard, consultar pastilhas, fabricantes, fornecedores e compras | ✓ | ✓ | ✓ |
+| Registrar entradas e saídas, solicitar compras | ✓ | ✓ | ✓ |
+| Cadastrar, editar e excluir pastilhas, fabricantes e fornecedores | | ✓ | ✓ |
+| Aprovar, receber e cancelar compras | | ✓ | ✓ |
+| Alertas, notificações, relatórios, auditoria e exportação CSV | | ✓ | ✓ |
+| Usuários: listar, desativar/reativar e gerar link de nova senha de operadores | | ✓ | ✓ |
+| Convites e gestão de gestores | | | ✓ |
+
+## Regras de estoque
+
+- O saldo (`currentQuantity`) só muda por movimentações; a soma das movimentações serve de auditoria
+  (`GET /api/movements/audit`). Saídas simultâneas são protegidas por lock otimista.
+- Motivo × tipo: **Compra** só em entradas; **Consumo na produção** e **Perda** só em saídas; **Ajuste de inventário**
+  nos dois. A entrada de uma compra é gerada pelo recebimento da requisição (não manualmente).
+- **Situação do estoque:** crítico quando o saldo está no mínimo ou abaixo (gera alerta e notifica gestores/admins);
+  atenção quando está até 20% acima do mínimo; mínimo zero = item não monitorado.
+- **Sugestão de reposição:** `máx(0, 2 × mínimo − saldo − quantidade já pedida)`, com o fornecedor preferencial da
+  pastilha (ou o da última entrada).
+- **Compras:** pendente → aprovada → recebida (gera a entrada no estoque); pendentes e aprovadas podem ser canceladas.
+
+## Endpoints principais
+
+| Recurso | Endpoints |
+|---|---|
+| Autenticação | `POST /api/auth/login`, `POST /api/auth/token`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/change-password`, `GET /api/auth/invite/validate`, `POST /api/auth/invite/accept`, `GET /api/auth/password-reset/validate`, `POST /api/auth/password-reset` |
+| Painel | `GET /api/dashboard` |
+| Pastilhas | `GET/POST /api/products`, `GET /api/products/search?q=`, `GET/PUT/DELETE /api/products/{id}` |
+| Fabricantes | `GET/POST /api/manufacturer`, `GET/PUT/DELETE /api/manufacturer/{id}` |
+| Fornecedores | `GET/POST /api/suppliers`, `GET/PUT/DELETE /api/suppliers/{id}` |
+| Movimentações | `POST /api/movements`, `GET /api/movements?q=&type=&motive=&from=&to=&page=&size=`, `GET /api/movements/product/{id}`, `GET /api/movements/export`, `GET /api/movements/audit` |
+| Compras | `GET /api/request?status=`, `POST /api/request`, `POST /api/request/batch`, `PATCH /api/request/{id}/approve`, `/receive`, `/cancel` |
+| Alertas | `GET /api/alerts`, `GET /api/alerts/active`, `GET /api/alerts/count-active` |
+| Notificações | `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/{id}/read`, `PATCH /api/notifications/read-all` |
+| Relatórios | `GET /api/reports/consumption?from=&to=`, `GET /api/reports/replenishment` e as versões `/export` em CSV |
+| Usuários | `GET /api/users?q=`, `PATCH /api/users/{id}/deactivate`, `/reactivate`, `POST /api/users/{id}/password-reset` |
+| Convites | `GET/POST /api/invite`, `PATCH /api/invite/{id}/revoke` |
+
+Listas paginadas seguem o formato `{ "content": [...], "page": { "size", "number", "totalElements", "totalPages" } }`.
+Os CSV usam `;`, vírgula decimal e BOM UTF-8 (abrem direto no Excel).
+
+## Produção
+
+O cookie `SameSite=Strict` exige que front e API estejam no **mesmo site**. O jeito mais simples é servir o build do
+frontend e a API atrás do mesmo domínio, por exemplo com nginx:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name estoque.ddametalurgica.com.br;
+
+    root /var/www/dda-stock;            # conteúdo do dist/ do frontend
+    location / { try_files $uri /index.html; }
+
+    location /api/ {
+        proxy_pass http://localhost:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+}
+```
+
+Com HTTPS mantenha `COOKIE_SECURE=true`. Se front e API ficarem em domínios diferentes, use `COOKIE_SAME_SITE=None`,
+`COOKIE_SECURE=true` e inclua a origem do front em `CORS_ALLOWED_ORIGINS`.
