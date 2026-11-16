@@ -9,7 +9,7 @@ public record AlertResponseDTO(
         String productName,
         BigDecimal minStockLevelAtTrigger,
         BigDecimal quantityAtTrigger,
-        boolean resolved,
+        LocalDateTime resolvedAt,
         LocalDateTime triggeredAt
 ){
 }

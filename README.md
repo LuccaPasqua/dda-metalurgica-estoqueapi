@@ -10,6 +10,11 @@ Run:
 
 
 
-
+## Variáveis necessárias
+DB_PASSWORD
+JWT_SECRET
+ADMIN_EMAIL      (opcional)
+ADMIN_PASSWORD   (opcional)
+FRONTEND_URL
 
 

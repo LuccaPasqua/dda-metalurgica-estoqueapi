@@ -5,6 +5,7 @@ import br.org.sesisenai.estoqueapi.dto.SupplierResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.Supplier;
 import br.org.sesisenai.estoqueapi.service.SupplierService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,7 +25,7 @@ public class SupplierController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<SupplierResponseDTO> create(@RequestBody SupplierRequestDTO dto){
+    public ResponseEntity<SupplierResponseDTO> create(@Valid @RequestBody SupplierRequestDTO dto){
         Supplier supplier = supplierService.create(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponseDTO(supplier));
     }
@@ -45,7 +46,7 @@ public class SupplierController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<SupplierResponseDTO> update(@PathVariable Long id, @RequestBody SupplierRequestDTO dto){
+    public ResponseEntity<SupplierResponseDTO> update(@PathVariable Long id, @Valid @RequestBody SupplierRequestDTO dto){
         Supplier updateSupplier = supplierService.update(id, dto);
         return ResponseEntity.ok(toResponseDTO(updateSupplier));
     }

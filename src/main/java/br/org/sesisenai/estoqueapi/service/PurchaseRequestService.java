@@ -3,8 +3,10 @@ package br.org.sesisenai.estoqueapi.service;
 import br.org.sesisenai.estoqueapi.dto.PurchaseRequestRequestDTO;
 import br.org.sesisenai.estoqueapi.dto.StockMovementRequestDTO;
 import br.org.sesisenai.estoqueapi.entity.*;
+import br.org.sesisenai.estoqueapi.enums.MotiveStockMovement;
+import br.org.sesisenai.estoqueapi.enums.MovementType;
 import br.org.sesisenai.estoqueapi.enums.StatusPurchaseRequest;
-import br.org.sesisenai.estoqueapi.enums.TypeStockMovement;
+
 import br.org.sesisenai.estoqueapi.exception.ResourceNotFoundException;
 import br.org.sesisenai.estoqueapi.repository.ProductRepository;
 import br.org.sesisenai.estoqueapi.repository.PurchaseRequestRepository;
@@ -12,8 +14,6 @@ import br.org.sesisenai.estoqueapi.repository.SupplierRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -32,11 +32,13 @@ public class PurchaseRequestService {
     }
 
     // Retorna todas as solicitações (útil para relatórios e listagem geral)
+    @Transactional(readOnly = true)
     public List<PurchaseRequest> findAll() {
         return purchaseRequestRepository.findAll();
     }
 
     // Retorna uma solicitação específica pelo ID
+    @Transactional(readOnly = true)
     public PurchaseRequest findById(Long id) {
         return purchaseRequestRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitação não encontrada."));
@@ -47,14 +49,13 @@ public class PurchaseRequestService {
         Product product = productRepository.findById(dto.productId())
                 .orElseThrow(()-> new ResourceNotFoundException("Produto não encontrado."));
 
-        Supplier suppplier = supplierRepository.findById(dto.supplierId())
+        Supplier supplier = supplierRepository.findById(dto.supplierId())
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier não encontrado!"));
 
         PurchaseRequest request = new PurchaseRequest();
 
         request.setProduct(product);
-        request.setSupplier(suppplier);
-        request.setCreatedAt(LocalDateTime.now());
+        request.setSupplier(supplier);
         request.setCreatedBy(loggedUser);
         request.setQuantity(dto.quantity());
         request.setStatus(StatusPurchaseRequest.PENDING);
@@ -91,8 +92,8 @@ public class PurchaseRequestService {
                 request.getProduct().getId(),
                 request.getSupplier().getId(),
                 request.getId(),
-                TypeStockMovement.INPUT,
-                "Recebimento do Pedido de Compra #"+request.getId(),
+                MovementType.IN,
+                MotiveStockMovement.PURCHASE,
                 "COMPRA-"+request.getId(),
                 request.getQuantity()
         );
@@ -101,6 +102,23 @@ public class PurchaseRequestService {
 
         return request;
 
+    }
+
+    @Transactional 
+    public PurchaseRequest cancelPurchaseRequest(Long id){
+        PurchaseRequest purchaseRequest = purchaseRequestRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Não existe requisição de compra com o ID: "+ id));
+
+        if(
+            purchaseRequest.getStatus() != StatusPurchaseRequest.APPROVED &&
+            purchaseRequest.getStatus() != StatusPurchaseRequest.PENDING
+        ){
+            throw new IllegalArgumentException("Apenas requisições de compras aprovadas ou pendentes podem ser canceladas!");
+        }
+
+        purchaseRequest.setStatus(StatusPurchaseRequest.CANCELLED);
+        purchaseRequestRepository.save(purchaseRequest);
+        return purchaseRequest;
     }
 }
 

@@ -1,13 +1,12 @@
 package br.org.sesisenai.estoqueapi.controller;
 
 import br.org.sesisenai.estoqueapi.dto.*;
-import br.org.sesisenai.estoqueapi.entity.Product;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.service.AuthService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Controller;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
 
@@ -34,6 +33,15 @@ public class AuthController {
         authService.registerViaInvite(dto.token(), dto.name(), dto.password());
 
         return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @PatchMapping("/change-password")
+    public ResponseEntity<Void> changePassword(
+        @AuthenticationPrincipal User loggedUser,
+        @Valid @RequestBody ChangePasswordRequestDTO dto
+    ){
+        authService.changePassword(loggedUser, dto.currentPassword(), dto.newPassword());
+        return ResponseEntity.noContent().build();
     }
 
 //    private ProductResponseDTO toResponseDTO(User user) {

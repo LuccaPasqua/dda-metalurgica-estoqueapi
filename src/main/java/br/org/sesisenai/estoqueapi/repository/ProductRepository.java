@@ -3,6 +3,7 @@ package br.org.sesisenai.estoqueapi.repository;
 import br.org.sesisenai.estoqueapi.entity.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
@@ -32,5 +33,14 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     // Verifica se existe outro produto com o mesmo código, exceto o produto atual que está sendo editado
     boolean existsByCodeAndIdNot(String code, Long id);
+
+   @Query("""
+    SELECT p FROM Product p
+    WHERE LOWER(p.code) LIKE LOWER(CONCAT('%', :term, '%'))
+       OR LOWER(p.name) LIKE LOWER(CONCAT('%', :term, '%'))
+       OR LOWER(p.description) LIKE LOWER(CONCAT('%', :term, '%'))
+    ORDER BY p.name
+    """)
+    List<Product> search(@Param("term") String term);
 
 }

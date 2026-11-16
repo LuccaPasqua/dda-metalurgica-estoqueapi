@@ -49,7 +49,7 @@ public class Notification {
         this.sentAt = sentAt;
     }
 
-    public boolean isRead() {
+    public boolean getRead() {
         return read;
     }
 

@@ -41,6 +41,9 @@ public class PurchaseRequest {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Version
+    private Integer version;
+
     public PurchaseRequest() {
     }
 

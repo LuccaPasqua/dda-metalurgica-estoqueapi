@@ -38,12 +38,17 @@ public class Product {
     @Column(nullable = false, precision = 10, scale=2)
     private BigDecimal minStockLevel;
 
-    @Column
+    // Valor oficial do saldo. Só deve ser alterado pelo StockMovementService.
+    // A soma das movimentações serve para auditoria( ver StockMovementService.auditStock).
+    @Column(nullable = false)
     private BigDecimal currentQuantity;
 
     @CreatedDate
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Version
+    private Integer version;
 
 
     public Product() {

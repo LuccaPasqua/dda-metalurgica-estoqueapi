@@ -57,7 +57,7 @@ public class AlertController {
                 alert.getProduct().getName(),
                 alert.getMinStockLevelAtTrigger(),
                 alert.getQuantityAtTrigger(),
-                alert.isResolved(),
+                alert.getResolvedAt(),
                 alert.getTriggeredAt()
         );
     }

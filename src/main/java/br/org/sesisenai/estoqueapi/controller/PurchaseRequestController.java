@@ -52,20 +52,30 @@ public class PurchaseRequestController {
     }
 
 
-    @PutMapping("/{id}/approve")
+    @PatchMapping("/{id}/approve")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<PurchaseRequestResponseDTO> approve(@PathVariable Long id){
         PurchaseRequest request = purchaseRequestService.approve(id);
         return ResponseEntity.ok(toResponseDTO(request));
     }
 
-    @PutMapping("/{id}/receive")
+    @PatchMapping("/{id}/receive")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<PurchaseRequestResponseDTO> receive(
             @PathVariable Long id,
             @AuthenticationPrincipal User loggedUser
     ){
         PurchaseRequest request = purchaseRequestService.receiveItem(id, loggedUser);
+        return ResponseEntity.ok(toResponseDTO(request));
+    }
+
+
+    @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ResponseEntity<PurchaseRequestResponseDTO> cancel(
+            @PathVariable Long id
+    ){
+        PurchaseRequest request = purchaseRequestService.cancelPurchaseRequest(id);
         return ResponseEntity.ok(toResponseDTO(request));
     }
 

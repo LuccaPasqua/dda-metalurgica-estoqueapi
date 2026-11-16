@@ -6,8 +6,10 @@ import br.org.sesisenai.estoqueapi.entity.Product;
 import br.org.sesisenai.estoqueapi.service.ProductService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +26,7 @@ public class ProductController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ProductResponseDTO> create(@Valid @RequestBody ProductRequestDTO dto) {
         Product createProduct = productService.create(dto);
         ProductResponseDTO response = toResponseDTO(createProduct);
@@ -48,11 +51,23 @@ public class ProductController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/search")
+    public ResponseEntity<List<ProductResponseDTO>> search(
+        @RequestParam(required = false) String q
+    ){
+        List<ProductResponseDTO> responseList = productService.search(q).stream()
+            .map(this::toResponseDTO)
+            .toList();
+
+        return ResponseEntity.ok(responseList);
+    }
+
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ProductResponseDTO> update(
             @PathVariable Long id,
-            @RequestBody ProductRequestDTO dto)
+            @Valid @RequestBody ProductRequestDTO dto)
     {
         Product updateProduct = productService.update(id, dto);
         ProductResponseDTO response = toResponseDTO(updateProduct);
@@ -60,6 +75,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Void> delete(@PathVariable Long id){
         productService.delete(id);
         return ResponseEntity.noContent().build();
@@ -75,8 +91,10 @@ public class ProductController {
                 product.getUnitOfMeasurement(),
                 product.getUnitCost(),
                 product.getMinStockLevel(),
+                product.getManufacturer() != null ? product.getManufacturer().getId() : null,
                 product.getManufacturer() != null ? product.getManufacturer().getName() : null,
-                product.getCreatedAt()
+                product.getCreatedAt(),
+                product.getCurrentQuantity()
         );
     }
 }

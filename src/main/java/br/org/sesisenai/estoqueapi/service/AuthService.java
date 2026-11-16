@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -47,6 +46,11 @@ public class AuthService {
         if(invite.getExpiresAt().isBefore(LocalDateTime.now())){
             throw new IllegalArgumentException("Este convite expirou.");
         }
+        if(
+            userRepository.existsByEmail(invite.getEmail())
+        ){
+            throw new IllegalArgumentException("Esse cliente já existe com o email: "+ invite.getEmail());
+        }
 
         User newUser = new User();
         newUser.setEmail(invite.getEmail());
@@ -54,7 +58,7 @@ public class AuthService {
         newUser.setRole(invite.getRole());
         newUser.setPasswordHash(passwordEncoder.encode(rawPassword)); // Usando a variável corrigida
 
-        invite.setStatus(StatusInviteRequest.APPROVED);
+        invite.setStatus(StatusInviteRequest.ACCEPTED);
         userInviteRepository.save(invite);
 
         return userRepository.save(newUser);
@@ -69,6 +73,28 @@ public class AuthService {
             throw new IllegalArgumentException("Credenciais inválidas.");
         }
 
+        if(user.getDeactivatedAt() != null){
+            throw new IllegalArgumentException("Credenciais inválidas.");
+        }
+
         return jwtService.generateToken(user); // Agora o jwtService existe na classe
+    }
+
+    @Transactional
+    public void changePassword(User loggedUser, String currentPassword, String newPassword){ 
+        User user = userRepository.findById(loggedUser.getId())
+            .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
+
+        if(!passwordEncoder.matches(currentPassword, user.getPasswordHash())){
+            throw new IllegalArgumentException("Senha atual incorreta.");
+        }
+
+        if(passwordEncoder.matches(newPassword, user.getPasswordHash())){
+            throw new IllegalArgumentException("A nova senha deve ser diferente da atual.");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+
+        userRepository.save(user);
     }
 }

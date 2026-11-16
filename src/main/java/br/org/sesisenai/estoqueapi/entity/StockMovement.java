@@ -1,7 +1,7 @@
 package br.org.sesisenai.estoqueapi.entity;
 
 import br.org.sesisenai.estoqueapi.enums.MotiveStockMovement;
-import br.org.sesisenai.estoqueapi.enums.TypeStockMovement;
+import br.org.sesisenai.estoqueapi.enums.MovementType;
 import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -38,11 +38,11 @@ public class StockMovement {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private TypeStockMovement type;
+    private MovementType type;
 
-//    @Enumerated(EnumType.Enum)
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String motive;
+    private MotiveStockMovement motive;
 
     @Column(nullable = true)
     private String reference;
@@ -81,11 +81,11 @@ public class StockMovement {
         this.quantity = quantity;
     }
 
-    public TypeStockMovement getType() {
+    public MovementType getType() {
         return type;
     }
 
-    public void setType(TypeStockMovement type) {
+    public void setType(MovementType type) {
         this.type = type;
     }
 
@@ -129,11 +129,11 @@ public class StockMovement {
         this.product = product;
     }
 
-    public void setMotive(String motive) {
+    public void setMotive(MotiveStockMovement motive) {
         this.motive = motive;
     }
 
-    public String getMotive() {
+    public MotiveStockMovement getMotive() {
         return motive;
     }
 }

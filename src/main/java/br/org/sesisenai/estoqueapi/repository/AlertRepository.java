@@ -4,7 +4,6 @@ import br.org.sesisenai.estoqueapi.entity.Alert;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,14 +12,14 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     List<Alert> findByProductId(Long productId);
 
-    List<Alert> findByResolved(boolean resolved);
+    List<Alert> findByResolvedAtIsNull();
 
     List<Alert> findAllByOrderByTriggeredAtDesc();
 
-    boolean existsByProductIdAndResolvedFalse(Long productId);
+    boolean existsByProductIdAndResolvedAtNull(Long productId);
 
-    Optional<Alert> findByProductIdAndResolvedFalse(Long productId);
+    Optional<Alert> findByProductIdAndResolvedAtNull(Long productId);
 
-    long countByResolvedFalse();
+    long countByResolvedAtNull();
 
 }

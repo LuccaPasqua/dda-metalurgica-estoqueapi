@@ -1,8 +1,5 @@
 package br.org.sesisenai.estoqueapi.dto;
 
-import br.org.sesisenai.estoqueapi.entity.User;
-import br.org.sesisenai.estoqueapi.enums.StatusPurchaseRequest;
-import br.org.sesisenai.estoqueapi.enums.TypeStockMovement;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

@@ -7,7 +7,7 @@ public record SupplierRequestDTO(
         @NotBlank
         String name,
 
-        @NotBlank @CNPJ
+        @CNPJ
         String document,
 
         @NotBlank

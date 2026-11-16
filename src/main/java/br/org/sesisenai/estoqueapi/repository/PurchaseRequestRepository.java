@@ -24,5 +24,7 @@ public interface PurchaseRequestRepository extends JpaRepository<PurchaseRequest
 
     boolean existsByProductIdAndStatus(Long productId, StatusPurchaseRequest status);
 
+    boolean existsBySupplierId(Long supplierId);
+
     boolean existsByProductId(Long id);
 }
