@@ -6,10 +6,12 @@ import br.org.sesisenai.estoqueapi.dto.UserInviteResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.entity.UserInvite;
 import br.org.sesisenai.estoqueapi.service.UserInviteService;
+import br.org.sesisenai.estoqueapi.util.ResourceLocation;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,9 +20,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/invite")
+@RequestMapping("/invites")
 @PreAuthorize("hasRole('ADMIN')")
-@Tag(name="Invite", description="Gerenciamento dos convites.")
+@Tag(name = "Convites", description = "Convites de novos usuários (somente ADMIN).")
 public class UserInviteController {
     private final UserInviteService userInviteService;
     private final String frontendUrl;
@@ -34,6 +36,8 @@ public class UserInviteController {
     }
 
     @GetMapping
+    @Operation(summary = "Lista os convites (mais recentes primeiro)")
+    @ApiResponse(responseCode = "200", description = "Lista de convites.")
     public ResponseEntity<List<UserInviteResponseDTO>> findAll(){
         List<UserInviteResponseDTO> list = userInviteService.findAll().stream()
                 .map(UserInviteResponseDTO::from)
@@ -42,7 +46,16 @@ public class UserInviteController {
         return ResponseEntity.ok(list);
     }
 
+    @GetMapping("/{id}")
+    @Operation(summary = "Busca um convite pelo id")
+    @ApiResponse(responseCode = "200", description = "Convite encontrado.")
+    public ResponseEntity<UserInviteResponseDTO> findById(@PathVariable Long id){
+        return ResponseEntity.ok(UserInviteResponseDTO.from(userInviteService.findById(id)));
+    }
+
     @PostMapping
+    @Operation(summary = "Cria um convite e devolve o link de cadastro para repassar ao usuário")
+    @ApiResponse(responseCode = "201", description = "Convite criado; o cabeçalho Location aponta para ele.")
     public ResponseEntity<CreateInviteResponseDTO> createInvite(
             @Valid @RequestBody UserInviteRequestDTO dto,
             @AuthenticationPrincipal User loggedUser
@@ -50,10 +63,13 @@ public class UserInviteController {
         UserInvite createdInvite = userInviteService.create(dto, loggedUser);
         String inviteLink = frontendUrl + "/aceitar-convite?token=" + createdInvite.getToken();
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(CreateInviteResponseDTO.from(createdInvite, inviteLink));
+        return ResponseEntity.created(ResourceLocation.of(createdInvite.getId()))
+                .body(CreateInviteResponseDTO.from(createdInvite, inviteLink));
     }
 
     @PatchMapping("/{id}/revoke")
+    @Operation(summary = "Revoga um convite pendente")
+    @ApiResponse(responseCode = "204", description = "Convite revogado.")
     public ResponseEntity<Void> revokeInvite(@PathVariable Long id){
         userInviteService.revoke(id);
 

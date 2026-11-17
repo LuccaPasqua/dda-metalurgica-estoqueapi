@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.exception.BusinessRuleException;
+
 import br.org.sesisenai.estoqueapi.dto.UserInviteRequestDTO;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.entity.UserInvite;
@@ -36,12 +38,18 @@ public class UserInviteService {
        return userInviteRepository.findAllByOrderByCreatedAtDesc();
     }
 
+    @Transactional(readOnly = true)
+    public UserInvite findById(Long id){
+        return userInviteRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Não existe nenhum convite com ID: "+ id));
+    }
+
     @Transactional
     public void revoke(Long id){
         UserInvite userInvite = userInviteRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Não existe nenhum convite com ID: "+ id));
 
         if(!userInvite.getStatus().equals(StatusInviteRequest.PENDING)){
-            throw new IllegalArgumentException("Não é possível alterar um convite que não está pendente");
+            throw new BusinessRuleException("Não é possível alterar um convite que não está pendente");
         }
 
         userInvite.setStatus(StatusInviteRequest.CANCELLED);
@@ -53,7 +61,7 @@ public class UserInviteService {
         String email = EmailUtils.normalize(dto.email());
 
         if(userRepository.existsByEmailIgnoreCase(email)){
-            throw new IllegalArgumentException("Não é possível enviar convite: já existe um usuário com o e-mail " + email);
+            throw new BusinessRuleException("Não é possível enviar convite: já existe um usuário com o e-mail " + email);
         }
 
         // Um convite novo substitui os pendentes para o mesmo e-mail.

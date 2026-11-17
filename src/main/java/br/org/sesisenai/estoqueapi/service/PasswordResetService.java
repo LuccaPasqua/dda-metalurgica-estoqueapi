@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.exception.BusinessRuleException;
+
 import br.org.sesisenai.estoqueapi.entity.PasswordResetToken;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.exception.ResourceNotFoundException;
@@ -42,7 +44,7 @@ public class PasswordResetService {
         userService.assertCanManage(target, loggedUser);
 
         if (target.getDeactivatedAt() != null) {
-            throw new IllegalArgumentException("Reative o usuário antes de redefinir a senha.");
+            throw new BusinessRuleException("Reative o usuário antes de redefinir a senha.");
         }
 
         // Um link novo invalida os anteriores que ainda não foram usados.
@@ -68,13 +70,13 @@ public class PasswordResetService {
                 .orElseThrow(() -> new ResourceNotFoundException("Link de redefinição inválido."));
 
         if (token.getUsedAt() != null) {
-            throw new IllegalArgumentException("Este link de redefinição já foi utilizado ou substituído por outro.");
+            throw new BusinessRuleException("Este link de redefinição já foi utilizado ou substituído por outro.");
         }
         if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new IllegalArgumentException("Este link de redefinição expirou. Peça um novo ao seu gestor.");
+            throw new BusinessRuleException("Este link de redefinição expirou. Peça um novo ao seu gestor.");
         }
         if (token.getUser().getDeactivatedAt() != null) {
-            throw new IllegalArgumentException("Este usuário está desativado.");
+            throw new BusinessRuleException("Este usuário está desativado.");
         }
         return token;
     }

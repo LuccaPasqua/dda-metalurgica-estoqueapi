@@ -18,11 +18,12 @@ import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.service.PasswordResetService;
 import br.org.sesisenai.estoqueapi.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
-@RequestMapping("/api/users")
-@Tag(name="Users", description="Gerenciamento dos usuários.")
+@RequestMapping("/users")
+@Tag(name = "Usuários", description = "Gestão dos usuários (ADMIN/MANAGER).")
 @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
 public class UserController {
    private final UserService userService;
@@ -37,7 +38,8 @@ public class UserController {
    }
 
    @GetMapping
-   @Operation(summary = "Lista usuários (busca opcional por nome ou e-mail)")
+   @Operation(summary = "Lista usuários com busca opcional por nome ou e-mail e paginação")
+   @ApiResponse(responseCode = "200", description = "Página de usuários (size entre 1 e 100).")
    public ResponseEntity<Page<UserResponseDTO>> search(
       @RequestParam(required = false) String q,
       @RequestParam(defaultValue = "0") int page,
@@ -49,6 +51,8 @@ public class UserController {
    }
 
    @PatchMapping("/{id}/deactivate")
+   @Operation(summary = "Desativa um usuário; as sessões dele deixam de valer")
+   @ApiResponse(responseCode = "204", description = "Usuário desativado.")
    public ResponseEntity<Void> deactivate(
       @PathVariable Long id,
       @AuthenticationPrincipal User loggedUser
@@ -58,6 +62,8 @@ public class UserController {
    }
 
    @PatchMapping("/{id}/reactivate")
+   @Operation(summary = "Reativa um usuário desativado")
+   @ApiResponse(responseCode = "204", description = "Usuário reativado.")
    public ResponseEntity<Void> reactivate(
       @PathVariable Long id,
       @AuthenticationPrincipal User loggedUser
@@ -68,11 +74,12 @@ public class UserController {
 
    @PostMapping("/{id}/password-reset")
    @Operation(summary = "Gera um link de redefinição de senha (uso único, 24 h) para repassar ao usuário")
+   @ApiResponse(responseCode = "201", description = "Link de redefinição criado.")
    public ResponseEntity<PasswordResetLinkResponseDTO> createPasswordReset(
       @PathVariable Long id,
       @AuthenticationPrincipal User loggedUser
    ){
       PasswordResetService.ResetLink link = passwordResetService.create(id, loggedUser);
-      return ResponseEntity.ok(new PasswordResetLinkResponseDTO(link.link(), link.expiresAt()));
+      return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED).body(new PasswordResetLinkResponseDTO(link.link(), link.expiresAt()));
    }
 }

@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -29,6 +30,7 @@ import java.util.Optional;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -69,18 +71,18 @@ class SecurityIntegrationTest {
 
     @Test
     void semSessaoRetorna401EmJson() throws Exception {
-        mockMvc.perform(get("/api/products"))
+        mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.path").value("/api/products"));
+                .andExpect(jsonPath("$.path").value("/api/v1/products"));
     }
 
     @Test
     void operadorComBearerListaPastilhas() throws Exception {
         String token = tokenFor(user(1L, "operador@dda.local", RoleUser.OPERATOR));
-        when(productService.findAll()).thenReturn(List.of());
+        when(productService.findAll(anyInt(), anyInt())).thenReturn(Page.empty());
 
-        mockMvc.perform(get("/api/products").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/products").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
     }
 
@@ -88,11 +90,11 @@ class SecurityIntegrationTest {
     void operadorNaoExcluiPastilhaNemVeAlertas() throws Exception {
         String token = tokenFor(user(1L, "operador@dda.local", RoleUser.OPERATOR));
 
-        mockMvc.perform(delete("/api/products/1").header("Authorization", "Bearer " + token))
+        mockMvc.perform(delete("/api/v1/products/1").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
 
-        mockMvc.perform(get("/api/alerts").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/alerts").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(productService, alertService);
@@ -102,7 +104,7 @@ class SecurityIntegrationTest {
     void cookieSemCabecalhoAntiCsrfEhBloqueadoEmAcoesQueAlteramDados() throws Exception {
         String token = tokenFor(user(2L, "gestor@dda.local", RoleUser.MANAGER));
 
-        mockMvc.perform(delete("/api/products/1").cookie(new Cookie("dda_session", token)))
+        mockMvc.perform(delete("/api/v1/products/1").cookie(new Cookie("dda_session", token)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Requisição bloqueada"));
 
@@ -113,7 +115,7 @@ class SecurityIntegrationTest {
     void cookieComCabecalhoAntiCsrfFunciona() throws Exception {
         String token = tokenFor(user(2L, "gestor@dda.local", RoleUser.MANAGER));
 
-        mockMvc.perform(delete("/api/products/1")
+        mockMvc.perform(delete("/api/v1/products/1")
                         .cookie(new Cookie("dda_session", token))
                         .header("X-Requested-With", "XMLHttpRequest"))
                 .andExpect(status().isNoContent());
@@ -123,7 +125,7 @@ class SecurityIntegrationTest {
 
     @Test
     void cookieInvalidoRetorna401ELimpaOCookie() throws Exception {
-        mockMvc.perform(get("/api/products").cookie(new Cookie("dda_session", "token-invalido")))
+        mockMvc.perform(get("/api/v1/products").cookie(new Cookie("dda_session", "token-invalido")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
     }
@@ -134,7 +136,7 @@ class SecurityIntegrationTest {
         String token = tokenFor(manager);
         manager.setPasswordChangedAt(LocalDateTime.now().plusMinutes(1));
 
-        mockMvc.perform(get("/api/products").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/products").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -144,7 +146,7 @@ class SecurityIntegrationTest {
         String token = tokenFor(operator);
         operator.setDeactivatedAt(LocalDateTime.now());
 
-        mockMvc.perform(get("/api/products").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/products").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -152,7 +154,7 @@ class SecurityIntegrationTest {
     void meDevolveOUsuarioDaSessaoPeloCookie() throws Exception {
         String token = tokenFor(user(2L, "gestor@dda.local", RoleUser.MANAGER));
 
-        mockMvc.perform(get("/api/auth/me").cookie(new Cookie("dda_session", token)))
+        mockMvc.perform(get("/api/v1/auth/me").cookie(new Cookie("dda_session", token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("gestor@dda.local"))
                 .andExpect(jsonPath("$.role").value("MANAGER"))
@@ -165,7 +167,7 @@ class SecurityIntegrationTest {
         when(authService.login(eq("admin@dda.local"), eq("123456"), anyString()))
                 .thenReturn(new AuthService.AuthSession(admin, jwtService.generateToken(admin)));
 
-        mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\" admin@dda.local \",\"password\":\"123456\"}"))
                 .andExpect(status().isOk())
@@ -180,7 +182,7 @@ class SecurityIntegrationTest {
 
     @Test
     void preflightDoFrontendEhPermitidoComCredenciais() throws Exception {
-        mockMvc.perform(options("/api/products/1")
+        mockMvc.perform(options("/api/v1/products/1")
                         .header("Origin", FRONTEND)
                         .header("Access-Control-Request-Method", "DELETE")
                         .header("Access-Control-Request-Headers", "x-requested-with"))
@@ -192,7 +194,7 @@ class SecurityIntegrationTest {
 
     @Test
     void preflightDeOutraOrigemEhNegado() throws Exception {
-        mockMvc.perform(options("/api/products")
+        mockMvc.perform(options("/api/v1/products")
                         .header("Origin", "http://site-malicioso.example")
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(status().isForbidden())

@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.exception.BusinessRuleException;
+
 import br.org.sesisenai.estoqueapi.dto.StockMovementRequestDTO;
 import br.org.sesisenai.estoqueapi.entity.*;
 import br.org.sesisenai.estoqueapi.enums.MotiveStockMovement;
@@ -102,7 +104,7 @@ public class StockMovementService {
             product.setCurrentQuantity(currentStock.add(dto.quantity()));
         } else {
             if (currentStock.compareTo(dto.quantity()) < 0) {
-                throw new IllegalArgumentException(
+                throw new BusinessRuleException(
                         "Estoque insuficiente para esta saída. Saldo atual: " + currentStock.stripTrailingZeros().toPlainString());
             }
             product.setCurrentQuantity(currentStock.subtract(dto.quantity()));
@@ -138,11 +140,16 @@ public class StockMovementService {
     }
 
     @Transactional(readOnly = true)
-    public Page<StockMovement> findAllByProductId(Long productId, int page, int size) {
-        size = Math.min(Math.max(size, 1), 100);
-        Pageable pageable = PageRequest.of(Math.max(page, 0), size);
-        return stockMovementRepository.findByProductIdOrderByCreatedAtDesc(productId, pageable);
+    public StockMovement findById(Long id) {
+        return stockMovementRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Movimentação não encontrada."));
     }
+
+
+
+
+
+    
 
     @Transactional(readOnly = true)
     public Page<StockMovement> search(MovementFilter filter, int page, int size) {
@@ -151,6 +158,14 @@ public class StockMovementService {
 
         return stockMovementRepository.findAll(toSpecification(filter), pageable);
     }
+
+
+
+
+
+
+
+
 
     // Mesmos filtros do histórico, sem paginação (limitado a MAX_EXPORT_ROWS), para o CSV.
     @Transactional(readOnly = true)

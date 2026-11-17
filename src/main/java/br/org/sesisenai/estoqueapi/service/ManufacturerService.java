@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.exception.BusinessRuleException;
+
 import br.org.sesisenai.estoqueapi.dto.ManufacturerRequestDTO;
 import br.org.sesisenai.estoqueapi.entity.Manufacturer;
 import br.org.sesisenai.estoqueapi.exception.ResourceNotFoundException;
@@ -36,7 +38,7 @@ public class ManufacturerService {
             StringUtils.hasText(dto.document()) &&
             manufacturerRepository.existsByDocument(dto.document())
         ){
-            throw new IllegalArgumentException("Já existe um fabricante(manufacturer) com esse documento: " + dto.document());
+            throw new BusinessRuleException("Já existe um fabricante(manufacturer) com esse documento: " + dto.document());
         }
 
         Manufacturer manufacturer = new Manufacturer();
@@ -68,7 +70,7 @@ public class ManufacturerService {
                 && StringUtils.hasText(dto.document())
                 && manufacturerRepository.existsByDocumentAndIdNot(dto.document(), id)
         ){
-            throw new IllegalArgumentException("Já existe outro fabricante(manufcturer) cadastrado com o documento: "+ dto.document());
+            throw new BusinessRuleException("Já existe outro fabricante(manufcturer) cadastrado com o documento: "+ dto.document());
         }
 
         manufacturer.setName(dto.name());
@@ -85,7 +87,7 @@ public class ManufacturerService {
         );
 
         if(!productRepository.findAllByManufacturerId(id).isEmpty()){
-            throw new IllegalArgumentException("Não é possível deletar o fabricante(manufacturer) pois existem produtos desse fabricante");
+            throw new BusinessRuleException("Não é possível deletar o fabricante(manufacturer) pois existem produtos desse fabricante");
         }
 
         manufacturerRepository.delete(manufacturer);

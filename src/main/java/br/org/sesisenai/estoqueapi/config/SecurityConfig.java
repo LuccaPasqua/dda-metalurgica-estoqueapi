@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.config;
 
+import br.org.sesisenai.estoqueapi.service.IdempotencyService;
+
 import br.org.sesisenai.estoqueapi.security.CustomAccessDeniedHandler;
 import br.org.sesisenai.estoqueapi.security.CustomAuthenticationEntryPoint;
 import br.org.sesisenai.estoqueapi.security.SecurityFilter;
@@ -25,6 +27,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
 import java.util.List;
+
+import static br.org.sesisenai.estoqueapi.config.ApiVersionConfig.API_V1;
 
 @Configuration
 @EnableWebSecurity
@@ -68,14 +72,14 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
                         .requestMatchers(HttpMethod.POST,
-                                "/api/auth/login",
-                                "/api/auth/token",
-                                "/api/auth/logout",
-                                "/api/auth/invite/accept",
-                                "/api/auth/password-reset").permitAll()
+                                API_V1 + "/auth/login",
+                                API_V1 + "/auth/token",
+                                API_V1 + "/auth/logout",
+                                API_V1 + "/auth/invite/accept",
+                                API_V1 + "/auth/password-reset").permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/api/auth/invite/validate",
-                                "/api/auth/password-reset/validate").permitAll()
+                                API_V1 + "/auth/invite/validate",
+                                API_V1 + "/auth/password-reset/validate").permitAll()
 
                         // Swagger/OpenAPI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
@@ -94,8 +98,8 @@ public class SecurityConfig {
         // Só as origens do frontend (nunca "*", que é incompatível com envio de cookie).
         config.setAllowedOrigins(splitOrigins(allowedOrigins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
-        config.setExposedHeaders(List.of("Content-Disposition"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", IdempotencyService.HEADER));
+        config.setExposedHeaders(List.of("Content-Disposition", "Location", IdempotencyService.REPLAYED_HEADER));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 

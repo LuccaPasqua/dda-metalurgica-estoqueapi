@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.exception.BusinessRuleException;
+
 import br.org.sesisenai.estoqueapi.dto.SupplierRequestDTO;
 import br.org.sesisenai.estoqueapi.entity.Supplier;
 import br.org.sesisenai.estoqueapi.exception.ResourceNotFoundException;
@@ -39,7 +41,7 @@ public class SupplierService {
         String document = CnpjUtils.normalize(dto.document());
 
         if(document != null && supplierRepository.existsByDocument(document)){
-            throw new IllegalArgumentException("Já existe um fornecedor com o documento: "+ document);
+            throw new BusinessRuleException("Já existe um fornecedor com o documento: "+ document);
         }
 
         Supplier supplier = new Supplier();
@@ -74,7 +76,7 @@ public class SupplierService {
                 !Objects.equals(document, supplier.getDocument()) &&
                 supplierRepository.existsByDocumentAndIdNot(document, id)
         ){
-            throw new IllegalArgumentException("Já existe um outro fornecedor com o documento: "+ document);
+            throw new BusinessRuleException("Já existe um outro fornecedor com o documento: "+ document);
         }
 
         supplier.setName(dto.name().trim());
@@ -89,16 +91,16 @@ public class SupplierService {
         Supplier supplier = supplierRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Fornecedor não encontrado com o ID: "+ id));
 
         if(stockMovementRepository.existsBySupplierId(id)){
-            throw new IllegalArgumentException("Não é possível excluir um fornecedor que está ligado a movimentações.");
+            throw new BusinessRuleException("Não é possível excluir um fornecedor que está ligado a movimentações.");
         }
 
         if(purchaseRequestRepository.existsBySupplierId(id)){
-            throw new IllegalArgumentException("Não é possível excluir um fornecedor que está ligado a uma requisição de compra.");
+            throw new BusinessRuleException("Não é possível excluir um fornecedor que está ligado a uma requisição de compra.");
         }
 
         long preferredIn = productRepository.countByPreferredSupplierId(id);
         if(preferredIn > 0){
-            throw new IllegalArgumentException("Não é possível excluir: este fornecedor é o preferencial de "
+            throw new BusinessRuleException("Não é possível excluir: este fornecedor é o preferencial de "
                     + preferredIn + " pastilha(s). Troque o fornecedor dessas pastilhas antes.");
         }
 

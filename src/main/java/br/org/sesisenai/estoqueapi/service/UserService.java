@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.exception.BusinessRuleException;
+
 import java.time.LocalDateTime;
 
 import org.springframework.data.domain.Page;
@@ -49,7 +51,7 @@ public class UserService {
       assertCanManage(user, loggedUser);
 
       if(user.getDeactivatedAt() != null){
-         throw new IllegalArgumentException("Este usuário já está desativado.");
+         throw new BusinessRuleException("Este usuário já está desativado.");
       }
 
       user.setDeactivatedAt(LocalDateTime.now());
@@ -61,7 +63,7 @@ public class UserService {
       assertCanManage(user, loggedUser);
 
       if(user.getDeactivatedAt() == null){
-         throw new IllegalArgumentException("Este usuário já está ativo.");
+         throw new BusinessRuleException("Este usuário já está ativo.");
       }
 
       user.setDeactivatedAt(null);
