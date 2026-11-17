@@ -1,13 +1,16 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.config.JwtService;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.entity.UserInvite;
 import br.org.sesisenai.estoqueapi.enums.StatusInviteRequest;
+import br.org.sesisenai.estoqueapi.exception.InvalidCredentialsException;
 import br.org.sesisenai.estoqueapi.exception.ResourceNotFoundException;
 import br.org.sesisenai.estoqueapi.repository.UserInviteRepository;
 import br.org.sesisenai.estoqueapi.repository.UserRepository;
-import br.org.sesisenai.estoqueapi.config.JwtService; // Importe o seu JwtService
-import org.springframework.security.crypto.password.PasswordEncoder; // Import correto do Spring Security
+import br.org.sesisenai.estoqueapi.security.LoginAttemptService;
+import br.org.sesisenai.estoqueapi.util.EmailUtils;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,59 +19,109 @@ import java.util.Optional;
 
 @Service
 public class AuthService {
+
     private final UserRepository userRepository;
     private final UserInviteRepository userInviteRepository;
-    private final PasswordEncoder passwordEncoder; // Corrigido o nome
-    private final JwtService jwtService; // Adicionada a dependência do JWT
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final LoginAttemptService loginAttemptService;
 
-    // Construtor atualizado recebendo todas as dependências
+    // Hash usado quando o e-mail não existe: o bcrypt roda do mesmo jeito, então o tempo de
+    // resposta não denuncia se o e-mail está cadastrado.
+    private final String dummyPasswordHash;
+
     public AuthService(
-        UserRepository userRepository,
-        UserInviteRepository userInviteRepository,
-        PasswordEncoder passwordEncoder,
-        JwtService jwtService
+            UserRepository userRepository,
+            UserInviteRepository userInviteRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            LoginAttemptService loginAttemptService
     ) {
         this.userRepository = userRepository;
         this.userInviteRepository = userInviteRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.loginAttemptService = loginAttemptService;
+        this.dummyPasswordHash = passwordEncoder.encode("senha-ficticia-para-tempo-constante");
+    }
+
+    @Transactional(readOnly = true)
+    public AuthSession login(String email, String rawPassword, String clientIp) {
+        String normalizedEmail = EmailUtils.normalize(email);
+        String attemptKey = normalizedEmail + "|" + clientIp;
+
+        loginAttemptService.checkAllowed(attemptKey);
+
+        Optional<User> user = userRepository.findByEmailIgnoreCase(normalizedEmail);
+        String passwordHash = user.map(User::getPasswordHash).orElse(dummyPasswordHash);
+        boolean passwordMatches = passwordEncoder.matches(rawPassword, passwordHash);
+
+        if (user.isEmpty() || !passwordMatches || user.get().getDeactivatedAt() != null) {
+            loginAttemptService.recordFailure(attemptKey);
+            throw new InvalidCredentialsException();
+        }
+
+        loginAttemptService.recordSuccess(attemptKey);
+        return new AuthSession(user.get(), jwtService.generateToken(user.get()));
+    }
+
+    // Usado pela tela pública de aceite: mostra para quem é o convite antes de pedir a senha.
+    @Transactional(readOnly = true)
+    public UserInvite validateInvite(String token) {
+        UserInvite invite = userInviteRepository.findByToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Convite inválido ou inexistente."));
+
+        if (invite.getStatus() != StatusInviteRequest.PENDING) {
+            throw new IllegalArgumentException("Este convite já foi utilizado ou cancelado.");
+        }
+        if (invite.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Este convite expirou. Peça um novo convite ao administrador.");
+        }
+        return invite;
     }
 
     @Transactional
     public User registerViaInvite(String token, String name, String rawPassword) {
-        // Validar se convite existe
-        UserInvite invite = userInviteRepository.findByToken(token)
-                .orElseThrow(() -> new ResourceNotFoundException("Convite inválido ou inexistente."));
+        UserInvite invite = validateInvite(token);
+        String email = EmailUtils.normalize(invite.getEmail());
 
-        //Validar se esta pendente ou expirou
-        if(invite.getStatus() != StatusInviteRequest.PENDING){
-            throw new IllegalArgumentException("Este convite já foi utilizado ou cancelado.");
-        }
-        if(invite.getExpiresAt().isBefore(LocalDateTime.now())){
-            throw new IllegalArgumentException("Este convite expirou.");
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new IllegalArgumentException("Já existe um usuário cadastrado com o e-mail: " + email);
         }
 
         User newUser = new User();
-        newUser.setEmail(invite.getEmail());
-        newUser.setName(name);
+        newUser.setEmail(email);
+        newUser.setName(name.trim());
         newUser.setRole(invite.getRole());
-        newUser.setPasswordHash(passwordEncoder.encode(rawPassword)); // Usando a variável corrigida
+        newUser.setPasswordHash(passwordEncoder.encode(rawPassword));
 
-        invite.setStatus(StatusInviteRequest.APPROVED);
+        invite.setStatus(StatusInviteRequest.ACCEPTED);
         userInviteRepository.save(invite);
 
         return userRepository.save(newUser);
     }
 
+    // Devolve um token novo: o antigo deixa de valer porque é anterior à troca de senha.
     @Transactional
-    public String login(String email, String rawPassword){ // Corrigido rawPasswort para rawPassword
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(()-> new IllegalArgumentException("Credenciais inválidas."));
+    public JwtService.IssuedToken changePassword(User loggedUser, String currentPassword, String newPassword) {
+        User user = userRepository.findById(loggedUser.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
 
-        if(!passwordEncoder.matches(rawPassword, user.getPasswordHash())) { // Usando a variável corrigida
-            throw new IllegalArgumentException("Credenciais inválidas.");
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("Senha atual incorreta.");
         }
 
-        return jwtService.generateToken(user); // Agora o jwtService existe na classe
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("A nova senha deve ser diferente da atual.");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setPasswordChangedAt(LocalDateTime.now());
+        userRepository.save(user);
+
+        return jwtService.generateToken(user);
+    }
+
+    public record AuthSession(User user, JwtService.IssuedToken token) {
     }
 }

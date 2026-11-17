@@ -25,7 +25,6 @@ public class User {
     @Column(nullable = false)
     private String passwordHash;
 
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RoleUser role;
@@ -34,6 +33,10 @@ public class User {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    private LocalDateTime deactivatedAt;
+
+    // Momento da última troca/redefinição de senha. Tokens emitidos antes disso são recusados.
+    private LocalDateTime passwordChangedAt;
 
     public User() {
     }
@@ -84,5 +87,22 @@ public class User {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+
+    public LocalDateTime getDeactivatedAt() {
+        return deactivatedAt;
+    }
+
+    public void setDeactivatedAt(LocalDateTime deactivatedAt) {
+        this.deactivatedAt = deactivatedAt;
+    }
+
+    public LocalDateTime getPasswordChangedAt() {
+        return passwordChangedAt;
+    }
+
+    public void setPasswordChangedAt(LocalDateTime passwordChangedAt) {
+        this.passwordChangedAt = passwordChangedAt;
     }
 }

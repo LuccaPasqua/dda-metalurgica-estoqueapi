@@ -20,6 +20,11 @@ public class Product {
     @JoinColumn(name="manufacturer_id", nullable = false)
     private Manufacturer manufacturer;
 
+    // Fornecedor sugerido nos pedidos de reposição (opcional).
+    @ManyToOne
+    @JoinColumn(name="preferred_supplier_id", nullable = true)
+    private Supplier preferredSupplier;
+
     @Column(nullable = false)
     private String name;
 
@@ -38,12 +43,17 @@ public class Product {
     @Column(nullable = false, precision = 10, scale=2)
     private BigDecimal minStockLevel;
 
-    @Column
+    // Valor oficial do saldo. Só deve ser alterado pelo StockMovementService.
+    // A soma das movimentações serve para auditoria( ver StockMovementService.auditStock).
+    @Column(nullable = false)
     private BigDecimal currentQuantity;
 
     @CreatedDate
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Version
+    private Integer version;
 
 
     public Product() {
@@ -63,6 +73,14 @@ public class Product {
 
     public void setManufacturer(Manufacturer manufacturer) {
         this.manufacturer = manufacturer;
+    }
+
+    public Supplier getPreferredSupplier() {
+        return preferredSupplier;
+    }
+
+    public void setPreferredSupplier(Supplier preferredSupplier) {
+        this.preferredSupplier = preferredSupplier;
     }
 
     public String getDescription() {

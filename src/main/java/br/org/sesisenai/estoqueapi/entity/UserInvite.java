@@ -4,12 +4,12 @@ import br.org.sesisenai.estoqueapi.enums.RoleUser;
 import br.org.sesisenai.estoqueapi.enums.StatusInviteRequest;
 import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@EntityListeners(EntityListeners.class)
+@EntityListeners(AuditingEntityListener.class)
 @Table(name="user_invite")
 public class UserInvite {
 
@@ -20,17 +20,19 @@ public class UserInvite {
 
     @ManyToOne(optional = false)
     @JoinColumn(name="user_id")
-    private User invitedByUserId;
+    private User invitedBy;
 
     @Column(nullable = false)
     private String email;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RoleUser role;
 
-    @Column(nullable = false)
+    @Column(nullable = false, unique = true)
     private String token;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private StatusInviteRequest status;
 
@@ -39,7 +41,7 @@ public class UserInvite {
 
     @CreatedDate
     @Column(nullable = false, updatable = false)
-    private LocalDate createdAt;
+    private LocalDateTime createdAt;
 
 
     public UserInvite() {
@@ -53,11 +55,11 @@ public class UserInvite {
         this.id = id;
     }
 
-    public LocalDate getCreatedAt() {
+    public LocalDateTime getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDate createdAt) {
+    public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
 
@@ -101,11 +103,11 @@ public class UserInvite {
         this.email = email;
     }
 
-    public User getInvitedByUserId() {
-        return invitedByUserId;
+    public User getInvitedBy() {
+        return invitedBy;
     }
 
-    public void setInvitedByUserId(User invitedByUserId) {
-        this.invitedByUserId = invitedByUserId;
+    public void setInvitedBy(User invitedBy) {
+        this.invitedBy = invitedBy;
     }
 }

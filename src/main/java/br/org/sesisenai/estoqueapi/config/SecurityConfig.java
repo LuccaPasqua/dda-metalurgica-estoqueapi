@@ -1,10 +1,15 @@
 package br.org.sesisenai.estoqueapi.config;
 
-
+import br.org.sesisenai.estoqueapi.security.CustomAccessDeniedHandler;
+import br.org.sesisenai.estoqueapi.security.CustomAuthenticationEntryPoint;
 import br.org.sesisenai.estoqueapi.security.SecurityFilter;
+import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -13,35 +18,67 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
-    private final SecurityFilter securityFilter;
 
-    public SecurityConfig(SecurityFilter securityFilter) {
+    private final SecurityFilter securityFilter;
+    private final CustomAuthenticationEntryPoint authenticationEntryPoint;
+    private final CustomAccessDeniedHandler accessDeniedHandler;
+
+    public SecurityConfig(
+            SecurityFilter securityFilter,
+            CustomAuthenticationEntryPoint authenticationEntryPoint,
+            CustomAccessDeniedHandler accessDeniedHandler
+    ) {
         this.securityFilter = securityFilter;
+        this.authenticationEntryPoint = authenticationEntryPoint;
+        this.accessDeniedHandler = accessDeniedHandler;
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
-                // 1. Desabilita proteção CSRF (necessário para APIs REST que usam token JWT)
+                // O CSRF do Spring fica desligado porque a proteção é feita pelo cookie SameSite=Strict
+                // + cabeçalho X-Requested-With obrigatório (ver SecurityFilter) + CORS restrito.
                 .csrf(AbstractHttpConfigurer::disable)
-                // 2. Define a política de sessão como STATELESS (Não guarda sessão na memoria,tudo é via token)
+
+                // Usa o bean corsConfigurationSource abaixo.
+                .cors(Customizer.withDefaults())
+
+                // Sem sessão no servidor: tudo vem do JWT (cookie ou header Bearer).
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/invite/accept").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/swagger-ui.html").permitAll()
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
 
-                        // Libera o Swagger/OpenAPI
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**").permitAll()
+                .authorizeHttpRequests(auth -> auth
+                        // Respostas de erro (forward para /error) não podem virar 401:
+                        // o frontend entenderia como sessão expirada e deslogaria o usuário.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/auth/login",
+                                "/api/auth/token",
+                                "/api/auth/logout",
+                                "/api/auth/invite/accept",
+                                "/api/auth/password-reset").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/auth/invite/validate",
+                                "/api/auth/password-reset/validate").permitAll()
+
+                        // Swagger/OpenAPI
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
                         .anyRequest().authenticated()
                 )
@@ -50,7 +87,42 @@ public class SecurityConfig {
     }
 
     @Bean
-    public PasswordEncoder passworEncoder() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origins}") String allowedOrigins
+    ) {
+        CorsConfiguration config = new CorsConfiguration();
+        // Só as origens do frontend (nunca "*", que é incompatível com envio de cookie).
+        config.setAllowedOrigins(splitOrigins(allowedOrigins));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
+        config.setExposedHeaders(List.of("Content-Disposition"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
+    }
+
+    // O SecurityFilter é um @Component; sem isto o Spring Boot também o registraria
+    // como filtro comum do servlet, fora da cadeia do Spring Security.
+    @Bean
+    public FilterRegistrationBean<SecurityFilter> securityFilterRegistration(SecurityFilter filter) {
+        FilterRegistrationBean<SecurityFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    private static List<String> splitOrigins(String origins) {
+        return Arrays.stream(origins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .map(origin -> origin.endsWith("/") ? origin.substring(0, origin.length() - 1) : origin)
+                .toList();
     }
 }

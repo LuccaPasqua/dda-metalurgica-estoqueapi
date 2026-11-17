@@ -26,12 +26,12 @@ public class Alert {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal minStockLevelAtTrigger;
 
-    @Column(nullable = false)
-    private boolean resolved;
-
     @CreatedDate
     @Column(nullable = false, updatable = false)
     private LocalDateTime triggeredAt;
+
+    @Column(nullable = true)
+    private LocalDateTime resolvedAt;
 
     public Alert() {
     }
@@ -76,11 +76,11 @@ public class Alert {
         this.triggeredAt = triggeredAt;
     }
 
-    public boolean isResolved() {
-        return resolved;
+    public LocalDateTime getResolvedAt() {
+        return resolvedAt;
     }
 
-    public void setResolved(boolean resolved) {
-        this.resolved = resolved;
+    public void setResolvedAt(LocalDateTime date) {
+        this.resolvedAt = date;
     }
 }

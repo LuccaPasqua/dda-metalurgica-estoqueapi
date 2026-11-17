@@ -1,8 +1,12 @@
 package br.org.sesisenai.estoqueapi.dto;
 
-public record ManufacturerRequestDTO(
+import jakarta.validation.constraints.NotBlank;
 
+public record ManufacturerRequestDTO(
+    @NotBlank
     String name,
+
     String document,
+
     String contact
 ) { }
