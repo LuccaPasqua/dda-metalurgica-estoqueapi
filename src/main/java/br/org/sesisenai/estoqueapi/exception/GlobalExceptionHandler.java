@@ -27,12 +27,12 @@ public class GlobalExceptionHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    // Tratar violações de regras de negócio HTTP 400 - Bad request
+    // Dados inválidos que passaram pelo Bean Validation mas foram barrados no service (HTTP 400 - Bad request)
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<StandardError> handleIlegalArgument(IllegalArgumentException e, HttpServletRequest request) {
         HttpStatus status = HttpStatus.BAD_REQUEST;
 
-        logger.warn("Regra de negócio violada | {} {} | {}", request.getMethod(), request.getRequestURI(), e.getMessage());
+        logger.warn("Requisição inválida | {} {} | {}", request.getMethod(), request.getRequestURI(), e.getMessage());
 
         StandardError err = new StandardError(
                 Instant.now(),
@@ -57,6 +57,42 @@ public class GlobalExceptionHandler {
                 Instant.now(),
                 status.value(),
                 "Recurso Não Encontrado",
+                e.getMessage(),
+                request.getRequestURI()
+        );
+
+        return ResponseEntity.status(status).body(err);
+    }
+
+    // Requisição válida que conflita com o estado atual dos dados (HTTP 409 - Conflict)
+    @ExceptionHandler(BusinessRuleException.class)
+    public ResponseEntity<StandardError> handleBusinessRule(BusinessRuleException e, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.CONFLICT;
+
+        logger.warn("Regra de negócio violada | {} {} | {}", request.getMethod(), request.getRequestURI(), e.getMessage());
+
+        StandardError err = new StandardError(
+                Instant.now(),
+                status.value(),
+                "Regra de negócio violada",
+                e.getMessage(),
+                request.getRequestURI()
+        );
+
+        return ResponseEntity.status(status).body(err);
+    }
+
+    // Idempotency-Key reaproveitada com outro corpo/endpoint (HTTP 422 - Unprocessable Entity)
+    @ExceptionHandler(IdempotencyKeyReuseException.class)
+    public ResponseEntity<StandardError> handleIdempotencyKeyReuse(IdempotencyKeyReuseException e, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.UNPROCESSABLE_ENTITY;
+
+        logger.warn("Idempotency-Key reutilizada | {} {} | {}", request.getMethod(), request.getRequestURI(), e.getMessage());
+
+        StandardError err = new StandardError(
+                Instant.now(),
+                status.value(),
+                "Chave de idempotência reutilizada",
                 e.getMessage(),
                 request.getRequestURI()
         );

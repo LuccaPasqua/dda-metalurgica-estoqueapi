@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.exception.BusinessRuleException;
+
 import br.org.sesisenai.estoqueapi.dto.ProductRequestDTO;
 import br.org.sesisenai.estoqueapi.entity.Manufacturer;
 import br.org.sesisenai.estoqueapi.entity.Product;
@@ -7,10 +9,17 @@ import br.org.sesisenai.estoqueapi.entity.Supplier;
 import br.org.sesisenai.estoqueapi.exception.ResourceNotFoundException;
 import br.org.sesisenai.estoqueapi.repository.ManufacturerRepository;
 import br.org.sesisenai.estoqueapi.repository.ProductRepository;
+import br.org.sesisenai.estoqueapi.repository.ProductSpecs;
 import br.org.sesisenai.estoqueapi.repository.PurchaseRequestRepository;
 import br.org.sesisenai.estoqueapi.repository.StockMovementRepository;
 import br.org.sesisenai.estoqueapi.repository.SupplierRepository;
 import org.springframework.transaction.annotation.Transactional;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.*;
 
 import java.math.BigDecimal;
@@ -47,7 +56,7 @@ public class ProductService {
         String code = dto.code().trim();
 
         if(productRepository.existsByCode(code)){
-            throw new IllegalArgumentException("Já existe um produto com o código: " + code);
+            throw new BusinessRuleException("Já existe um produto com o código: " + code);
         }
 
         Product product = new Product();
@@ -63,8 +72,11 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<Product> findAll(){
-        return productRepository.findAllByOrderByCreatedAt();
+    public Page<Product> findAll(int page, int size){
+        size = Math.min(Math.max(size, 1), 100);
+
+        PageRequest pageable = PageRequest.of(Math.max(page, 0), size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return productRepository.findAll(pageable);
     }
 
     @Transactional(readOnly = true)
@@ -82,14 +94,34 @@ public class ProductService {
         return productRepository.findByNameContainingIgnoreCase(name);
     }
 
-    @Transactional(readOnly = true)
-    public List<Product> search(String term){
-        if(term == null || term.isBlank()){
-            return findAll();
-        }
 
-        return productRepository.search(term.trim());
+
+
+    @Transactional(readOnly = true)
+    public Page<Product> search(ProductFilter filter, int page, int size){
+        size = Math.min(Math.max(size, 1), 100);
+        // Ordem alfabética, como a busca antiga (é a lista que aparece nos campos de seleção do frontend).
+        Pageable pageable = PageRequest.of(Math.max(page, 0), size, Sort.by("name"));
+
+        return productRepository.findAll(toSpecification(filter), pageable);
     }
+
+    private Specification<Product> toSpecification(ProductFilter filter){
+        return Specification
+            .where(ProductSpecs.matchesTerm(filter.q()))
+            .and(ProductSpecs.hasId(filter.id()))
+            .and(ProductSpecs.nameContains(filter.name()))
+            .and(ProductSpecs.descriptionContains(filter.description()))
+            .and(ProductSpecs.hasCode(filter.code()))
+            .and(ProductSpecs.hasUnitOfMeasurement(filter.unitOfMeasurement()))
+            .and(ProductSpecs.hasUnitCost(filter.unitCost()))
+            .and(ProductSpecs.hasMinStockLevel(filter.minStockLevel()));
+    }
+
+
+
+
+
 
     @Transactional
     public Product update(Long id, ProductRequestDTO dto){
@@ -98,7 +130,7 @@ public class ProductService {
 
         // Se alterou o código, garante que outro produto não usa o mesmo código
         if(!product.getCode().equals(code) && productRepository.existsByCodeAndIdNot(code, id)) {
-            throw new IllegalArgumentException("Já existe outro produto cadastrado com o código: "+ code);
+            throw new BusinessRuleException("Já existe outro produto cadastrado com o código: "+ code);
         }
 
         applyDto(product, dto, code);
@@ -114,11 +146,11 @@ public class ProductService {
         Product product = productRepository.findById(id).orElseThrow(()-> new ResourceNotFoundException("Produto não encontrado com ID: "+ id));
 
         if(purchaseRequestRepository.existsByProductId(id)){
-            throw new IllegalArgumentException("Não é possível excluir o produto id: "+ id +". Existe uma requisição de compra com esse produto");
+            throw new BusinessRuleException("Não é possível excluir o produto id: "+ id +". Existe uma requisição de compra com esse produto");
         }
 
         if(stockMovementRepository.existsByProductId(id)){
-            throw new IllegalArgumentException("Não é possível excluir o produto id: "+ id +". Existe um movimento no estoque com esse produto");
+            throw new BusinessRuleException("Não é possível excluir o produto id: "+ id +". Existe um movimento no estoque com esse produto");
         }
 
         // Sem movimentações nem compras, os alertas do produto não têm valor histórico.
@@ -145,4 +177,17 @@ public class ProductService {
         product.setManufacturer(manufacturer);
         product.setPreferredSupplier(preferredSupplier);
     }
+
+
+
+    public record ProductFilter(
+        Long id,
+        String name,
+        String description,
+        String code,
+        String unitOfMeasurement,
+        BigDecimal unitCost,
+        BigDecimal minStockLevel,
+        String q
+    ){}
 }

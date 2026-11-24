@@ -19,7 +19,6 @@ import java.util.Optional;
 @Repository
 public interface StockMovementRepository extends JpaRepository<StockMovement, Long>, JpaSpecificationExecutor<StockMovement> {
 
-    Page<StockMovement> findByProductIdOrderByCreatedAtDesc(Long productId, Pageable pageable);
     List<StockMovement> findBySupplierIdOrderByCreatedAtDesc(Long supplierId);
     List<StockMovement> findByUserIdOrderByCreatedAtDesc(Long userId);
     List<StockMovement> findByPurchaseRequestIdOrderByCreatedAtDesc(Long purchaseRequestId);

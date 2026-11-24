@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.exception.BusinessRuleException;
+
 import br.org.sesisenai.estoqueapi.dto.PurchaseRequestRequestDTO;
 import br.org.sesisenai.estoqueapi.dto.StockMovementRequestDTO;
 import br.org.sesisenai.estoqueapi.entity.*;
@@ -79,7 +81,7 @@ public class PurchaseRequestService {
                 .orElseThrow(() ->  new ResourceNotFoundException("Requisição de compra não encontrada."));
 
         if(request.getStatus() != StatusPurchaseRequest.PENDING){
-            throw new IllegalArgumentException("Apenas solicitações pendentes podem ser aprovadas.");
+            throw new BusinessRuleException("Apenas solicitações pendentes podem ser aprovadas.");
         }
 
         request.setStatus(StatusPurchaseRequest.APPROVED);
@@ -93,7 +95,7 @@ public class PurchaseRequestService {
                 .orElseThrow(() -> new ResourceNotFoundException("Não existe requisição de compra com o ID: "+ id));
 
         if(request.getStatus() != StatusPurchaseRequest.APPROVED){
-            throw new IllegalArgumentException("Apenas requisições de compras aprovadas podem ser recebidas!");
+            throw new BusinessRuleException("Apenas requisições de compras aprovadas podem ser recebidas!");
         }
 
         request.setStatus(StatusPurchaseRequest.RECEIVED);
@@ -123,7 +125,7 @@ public class PurchaseRequestService {
             purchaseRequest.getStatus() != StatusPurchaseRequest.APPROVED &&
             purchaseRequest.getStatus() != StatusPurchaseRequest.PENDING
         ){
-            throw new IllegalArgumentException("Apenas requisições de compras aprovadas ou pendentes podem ser canceladas!");
+            throw new BusinessRuleException("Apenas requisições de compras aprovadas ou pendentes podem ser canceladas!");
         }
 
         purchaseRequest.setStatus(StatusPurchaseRequest.CANCELLED);

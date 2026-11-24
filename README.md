@@ -12,9 +12,10 @@ O frontend (React) fica no repositório **DDA-Stock**.
    ```bash
    docker compose up -d
    ```
-3. Rode a API (as variáveis precisam estar no ambiente; o Spring não lê o `.env` sozinho):
+3. Rode a API a partir da raiz do projeto (o `application.properties` importa o `.env` dessa pasta; variáveis
+   definidas no ambiente têm prioridade sobre o `.env`):
    ```bash
-   export $(grep -v '^#' .env | xargs) && ./mvnw spring-boot:run
+   ./mvnw spring-boot:run
    ```
    Ou use o perfil `local` (`SPRING_PROFILES_ACTIVE=local`) com um `src/main/resources/application-local.properties`
    (fora do Git) contendo os valores de desenvolvimento.
@@ -38,7 +39,10 @@ criados `gestor@dda.local` (gestor) e `operador@dda.local` (operador) com essa s
 ```
 
 Os testes usam o perfil `test` com banco H2 em memória, então não precisam do PostgreSQL. Incluem as regras de estoque
-(status, alertas, reposição, motivo × tipo) e a cadeia de segurança (401/403, cookie, CSRF, CORS).
+(status, alertas, reposição, motivo × tipo), a cadeia de segurança (401/403, cookie, CSRF, CORS) e testes de API ponta a
+ponta em `src/test/.../api/` (aplicação inteira + requisições HTTP reais): CRUDs de pastilhas, fornecedores e fabricantes,
+fluxo completo da compra (criar → aprovar → receber → entrada no estoque), respostas 400/404/409/422, idempotência,
+versionamento e a documentação OpenAPI gerada.
 
 ## Variáveis de ambiente
 
@@ -58,10 +62,10 @@ Os testes usam o perfil `test` com banco H2 em memória, então não precisam do
 
 ## Autenticação e segurança
 
-- **Navegador:** `POST /api/auth/login` grava o JWT num cookie `dda_session` **HttpOnly** (o JavaScript não consegue
-  ler o token, o que protege contra roubo por XSS), `SameSite=Strict` e `Secure` em produção. `GET /api/auth/me`
-  devolve o usuário da sessão e `POST /api/auth/logout` encerra.
-- **Integrações (Swagger, ERP):** `POST /api/auth/token` devolve o token no corpo; envie no header
+- **Navegador:** `POST /api/v1/auth/login` grava o JWT num cookie `dda_session` **HttpOnly** (o JavaScript não consegue
+  ler o token, o que protege contra roubo por XSS), `SameSite=Strict` e `Secure` em produção. `GET /api/v1/auth/me`
+  devolve o usuário da sessão e `POST /api/v1/auth/logout` encerra.
+- **Integrações (Swagger, ERP):** `POST /api/v1/auth/token` devolve o token no corpo; envie no header
   `Authorization: Bearer <token>`. No Swagger, use esse endpoint e clique em *Authorize*.
 - **CSRF:** requisições que alteram dados e usam o cookie precisam do cabeçalho `X-Requested-With: XMLHttpRequest`
   (o frontend envia sempre). Somado ao `SameSite=Strict` e ao CORS restrito, impede que outro site dispare ações
@@ -88,7 +92,7 @@ Os testes usam o perfil `test` com banco H2 em memória, então não precisam do
 ## Regras de estoque
 
 - O saldo (`currentQuantity`) só muda por movimentações; a soma das movimentações serve de auditoria
-  (`GET /api/movements/audit`). Saídas simultâneas são protegidas por lock otimista.
+  (`GET /api/v1/movements/audit`). Saídas simultâneas são protegidas por lock otimista.
 - Motivo × tipo: **Compra** só em entradas; **Consumo na produção** e **Perda** só em saídas; **Ajuste de inventário**
   nos dois. A entrada de uma compra é gerada pelo recebimento da requisição (não manualmente).
 - **Situação do estoque:** crítico quando o saldo está no mínimo ou abaixo (gera alerta e notifica gestores/admins);
@@ -99,20 +103,44 @@ Os testes usam o perfil `test` com banco H2 em memória, então não precisam do
 
 ## Endpoints principais
 
+Todas as rotas ficam sob **`/api/v1`** (versionamento na URL, aplicado num lugar só em `ApiVersionConfig`).
+
 | Recurso | Endpoints |
 |---|---|
-| Autenticação | `POST /api/auth/login`, `POST /api/auth/token`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/change-password`, `GET /api/auth/invite/validate`, `POST /api/auth/invite/accept`, `GET /api/auth/password-reset/validate`, `POST /api/auth/password-reset` |
-| Painel | `GET /api/dashboard` |
-| Pastilhas | `GET/POST /api/products`, `GET /api/products/search?q=`, `GET/PUT/DELETE /api/products/{id}` |
-| Fabricantes | `GET/POST /api/manufacturer`, `GET/PUT/DELETE /api/manufacturer/{id}` |
-| Fornecedores | `GET/POST /api/suppliers`, `GET/PUT/DELETE /api/suppliers/{id}` |
-| Movimentações | `POST /api/movements`, `GET /api/movements?q=&type=&motive=&from=&to=&page=&size=`, `GET /api/movements/product/{id}`, `GET /api/movements/export`, `GET /api/movements/audit` |
-| Compras | `GET /api/request?status=`, `POST /api/request`, `POST /api/request/batch`, `PATCH /api/request/{id}/approve`, `/receive`, `/cancel` |
-| Alertas | `GET /api/alerts`, `GET /api/alerts/active`, `GET /api/alerts/count-active` |
-| Notificações | `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/{id}/read`, `PATCH /api/notifications/read-all` |
-| Relatórios | `GET /api/reports/consumption?from=&to=`, `GET /api/reports/replenishment` e as versões `/export` em CSV |
-| Usuários | `GET /api/users?q=`, `PATCH /api/users/{id}/deactivate`, `/reactivate`, `POST /api/users/{id}/password-reset` |
-| Convites | `GET/POST /api/invite`, `PATCH /api/invite/{id}/revoke` |
+| Autenticação | `POST /api/v1/auth/login`, `POST /api/v1/auth/token`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `PATCH /api/v1/auth/change-password`, `GET /api/v1/auth/invite/validate`, `POST /api/v1/auth/invite/accept`, `GET /api/v1/auth/password-reset/validate`, `POST /api/v1/auth/password-reset` |
+| Painel | `GET /api/v1/dashboard` |
+| Pastilhas | `GET/POST /api/v1/products?page=&size=`, `GET /api/v1/products/search?q=&code=&name=&page=&size=`, `GET/PUT/DELETE /api/v1/products/{id}` |
+| Fabricantes | `GET/POST /api/v1/manufacturers`, `GET/PUT/DELETE /api/v1/manufacturers/{id}` |
+| Fornecedores | `GET/POST /api/v1/suppliers`, `GET/PUT/DELETE /api/v1/suppliers/{id}` |
+| Movimentações | `POST /api/v1/movements`, `GET /api/v1/movements?productId=&q=&type=&motive=&from=&to=&page=&size=`, `GET /api/v1/movements/{id}`, `GET /api/v1/movements/export`, `GET /api/v1/movements/audit` |
+| Compras | `GET /api/v1/purchase-requests?status=`, `GET /api/v1/purchase-requests/{id}`, `POST /api/v1/purchase-requests`, `POST /api/v1/purchase-requests/batch`, `PATCH /api/v1/purchase-requests/{id}/approve`, `/receive`, `/cancel` |
+| Alertas | `GET /api/v1/alerts`, `GET /api/v1/alerts/active`, `GET /api/v1/alerts/count-active` |
+| Notificações | `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/{id}/read`, `PATCH /api/v1/notifications/read-all` |
+| Relatórios | `GET /api/v1/reports/consumption?from=&to=`, `GET /api/v1/reports/replenishment` e as versões `/export` em CSV |
+| Usuários | `GET /api/v1/users?q=&page=&size=`, `PATCH /api/v1/users/{id}/deactivate`, `/reactivate`, `POST /api/v1/users/{id}/password-reset` |
+| Convites | `GET/POST /api/v1/invites`, `GET /api/v1/invites/{id}`, `PATCH /api/v1/invites/{id}/revoke` |
+
+### Códigos de status
+
+| Código | Quando |
+|---|---|
+| 200 / 204 | Consulta ou ação concluída (204 quando não há corpo) |
+| 201 | Recurso criado; o cabeçalho `Location` aponta para ele |
+| 400 | Dados inválidos (Bean Validation, JSON malformado, parâmetro com tipo errado, `Idempotency-Key` mal formada) |
+| 401 / 403 | Sem sessão válida / perfil sem permissão |
+| 404 | Recurso ou rota inexistente |
+| 409 | Conflito com o estado dos dados: regra de negócio (ex.: aprovar compra que não está pendente, saída maior que o saldo), registro duplicado ou em uso, alteração simultânea |
+| 422 | `Idempotency-Key` reaproveitada com outro corpo ou em outro endpoint |
+| 429 | Login bloqueado por excesso de tentativas (`Retry-After`) |
+
+Todo erro sai no formato `StandardError`: `{ "timestamp", "status", "error", "message", "path" }`.
+
+### Idempotência
+
+`POST /movements`, `POST /purchase-requests` e `POST /purchase-requests/batch` aceitam o cabeçalho
+`Idempotency-Key` (ex.: um UUID por operação). Reenviar a mesma chave (clique duplo, nova tentativa após falha de rede)
+devolve a resposta original com `Idempotent-Replayed: true`, sem repetir a operação. A chave vale por usuário e expira
+em 24 h; se a operação falhar, nada é gravado e a mesma chave pode ser usada de novo. O frontend envia a chave sempre.
 
 Listas paginadas seguem o formato `{ "content": [...], "page": { "size", "number", "totalElements", "totalPages" } }`.
 Os CSV usam `;`, vírgula decimal e BOM UTF-8 (abrem direto no Excel).

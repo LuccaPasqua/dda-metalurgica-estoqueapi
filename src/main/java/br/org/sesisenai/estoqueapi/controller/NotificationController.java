@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.RestController;
 import br.org.sesisenai.estoqueapi.dto.NotificationResponseDTO;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.service.NotificationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
-@RequestMapping("/api/notifications")
-@Tag(name="Notifications", description="Gerenciamento das notificações.")
+@RequestMapping("/notifications")
+@Tag(name = "Notificações", description = "Notificações do usuário logado.")
 public class NotificationController {
    private final NotificationService notificationService;
 
@@ -28,6 +30,8 @@ public class NotificationController {
    }
 
    @GetMapping
+   @Operation(summary = "Lista as notificações do usuário logado")
+   @ApiResponse(responseCode = "200", description = "Notificações do usuário.")
    public ResponseEntity<List<NotificationResponseDTO>> findAll(
       @AuthenticationPrincipal User loggedUser
    ){
@@ -39,6 +43,8 @@ public class NotificationController {
    }
 
    @GetMapping("/unread-count")
+   @Operation(summary = "Quantidade de notificações não lidas")
+   @ApiResponse(responseCode = "200", description = "Total de não lidas.")
    public long countUnreadNotifications(
       @AuthenticationPrincipal  User loggedUser
    ){
@@ -46,6 +52,8 @@ public class NotificationController {
    }
 
    @PatchMapping("/{id}/read")
+   @Operation(summary = "Marca uma notificação como lida")
+   @ApiResponse(responseCode = "204", description = "Notificação marcada como lida.")
    public ResponseEntity<Void> markAsRead(
       @AuthenticationPrincipal User loggedUser,
       @PathVariable Long id
@@ -55,6 +63,8 @@ public class NotificationController {
    }
 
    @PatchMapping("/read-all")
+   @Operation(summary = "Marca todas as notificações como lidas")
+   @ApiResponse(responseCode = "204", description = "Notificações marcadas como lidas.")
    public ResponseEntity<Void> markAllAsRead(
       @AuthenticationPrincipal User loggedUser
    ){

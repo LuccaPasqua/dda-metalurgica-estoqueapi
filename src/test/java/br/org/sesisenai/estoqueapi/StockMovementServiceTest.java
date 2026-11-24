@@ -76,7 +76,7 @@ public class StockMovementServiceTest {
 
       when(productRepository.findById(1L)).thenReturn(Optional.of(product));
 
-      assertThrows(IllegalArgumentException.class, () -> service.create(dto, new User()));
+      assertThrows(br.org.sesisenai.estoqueapi.exception.BusinessRuleException.class, () -> service.create(dto, new User()));
 
       assertThat(product.getCurrentQuantity()).isEqualByComparingTo("3");
       verify(stockMovementRepository, never()).save(any());

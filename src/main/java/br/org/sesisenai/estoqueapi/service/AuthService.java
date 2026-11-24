@@ -1,5 +1,7 @@
 package br.org.sesisenai.estoqueapi.service;
 
+import br.org.sesisenai.estoqueapi.exception.BusinessRuleException;
+
 import br.org.sesisenai.estoqueapi.config.JwtService;
 import br.org.sesisenai.estoqueapi.entity.User;
 import br.org.sesisenai.estoqueapi.entity.UserInvite;
@@ -72,10 +74,10 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("Convite inválido ou inexistente."));
 
         if (invite.getStatus() != StatusInviteRequest.PENDING) {
-            throw new IllegalArgumentException("Este convite já foi utilizado ou cancelado.");
+            throw new BusinessRuleException("Este convite já foi utilizado ou cancelado.");
         }
         if (invite.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new IllegalArgumentException("Este convite expirou. Peça um novo convite ao administrador.");
+            throw new BusinessRuleException("Este convite expirou. Peça um novo convite ao administrador.");
         }
         return invite;
     }
@@ -86,7 +88,7 @@ public class AuthService {
         String email = EmailUtils.normalize(invite.getEmail());
 
         if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new IllegalArgumentException("Já existe um usuário cadastrado com o e-mail: " + email);
+            throw new BusinessRuleException("Já existe um usuário cadastrado com o e-mail: " + email);
         }
 
         User newUser = new User();
