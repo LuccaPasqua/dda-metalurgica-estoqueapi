@@ -12,9 +12,10 @@ O frontend (React) fica no repositório **DDA-Stock**.
    ```bash
    docker compose up -d
    ```
-3. Rode a API (as variáveis precisam estar no ambiente; o Spring não lê o `.env` sozinho):
+3. Rode a API a partir da raiz do projeto (o `application.properties` importa o `.env` dessa pasta; variáveis
+   definidas no ambiente têm prioridade sobre o `.env`):
    ```bash
-   export $(grep -v '^#' .env | xargs) && ./mvnw spring-boot:run
+   ./mvnw spring-boot:run
    ```
    Ou use o perfil `local` (`SPRING_PROFILES_ACTIVE=local`) com um `src/main/resources/application-local.properties`
    (fora do Git) contendo os valores de desenvolvimento.
