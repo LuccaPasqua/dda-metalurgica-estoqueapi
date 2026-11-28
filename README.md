@@ -1,64 +1,140 @@
-# DDA Stock — API (estoqueapi)
+# API do DDA Stock (estoqueapi)
 
-API REST do sistema de controle de estoque de pastilhas industriais da DDA Metalúrgica.
-Spring Boot 3.3 · Java 17 · PostgreSQL · Spring Security com JWT.
+API REST do sistema de controle de estoque de pastilhas industriais da DDA Metalúrgica, feita com Spring Boot 3.3,
+Java 17, PostgreSQL e Spring Security com JWT.
 
 O frontend (React) fica no repositório **DDA-Stock**.
 
 ## Como rodar
 
-1. Copie `.env.example` para `.env` e preencha as variáveis (veja a tabela abaixo).
-2. Suba o banco:
-   ```bash
-   docker compose up -d
-   ```
-3. Rode a API a partir da raiz do projeto (o `application.properties` importa o `.env` dessa pasta; variáveis
-   definidas no ambiente têm prioridade sobre o `.env`):
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-   Ou use o perfil `local` (`SPRING_PROFILES_ACTIVE=local`) com um `src/main/resources/application-local.properties`
-   (fora do Git) contendo os valores de desenvolvimento.
-4. Documentação interativa: <http://localhost:8080/swagger-ui/index.html>
+O caminho mais simples é o Docker, que sobe o banco e a API juntos. Assim não é preciso ter Java nem PostgreSQL
+instalados.
 
-### Primeiro acesso
+### Com Docker
 
-Na primeira inicialização é criado um administrador com `ADMIN_EMAIL` / `ADMIN_PASSWORD` (só se ele ainda não existir;
-a senha de um admin existente nunca é sobrescrita). Os demais usuários entram por **convite** gerado pelo admin.
+Precisa só do [Docker Desktop](https://www.docker.com/products/docker-desktop/) aberto.
+
+```bash
+git clone https://github.com/LuccaPasqua/dda-metalurgica-estoqueapi.git
+cd dda-metalurgica-estoqueapi
+docker compose up --build
+```
+
+Na primeira vez leva alguns minutos, porque o Docker baixa as imagens e as dependências do Maven. A API está pronta
+quando o log mostra `Started EstoqueapiApplication`.
+
+| O quê | Endereço |
+|---|---|
+| API | <http://localhost:8080/api/v1> |
+| Swagger (documentação interativa) | <http://localhost:8080/swagger-ui/index.html> |
+| PostgreSQL | `localhost:5432`, base `metalurgica_db`, usuário `root`, senha `root` |
+
+Para parar, use `Ctrl+C`. Para deixar rodando em segundo plano, acrescente `-d` (`docker compose up -d --build`),
+acompanhe o log com `docker compose logs -f api` e pare com `docker compose stop`.
+
+### Pelo Maven ou pela IDE
+
+Para desenvolver, rode só o banco no Docker e a API na sua máquina. Precisa do JDK 17 (ou 21).
+
+```bash
+docker compose up -d db-estoque
+./mvnw spring-boot:run
+```
+
+No Windows, use `mvnw.cmd spring-boot:run`. No IntelliJ ou no VS Code, rode a classe `EstoqueapiApplication`. Não é
+preciso configurar perfil nem variável de ambiente.
+
+A API do Docker e a do Maven usam a mesma porta (8080), então rode uma de cada vez. Se a do Docker estiver no ar, pare
+com `docker compose stop api`.
+
+### Logins
+
+Na primeira execução, a API cria estes usuários:
+
+| Perfil | E-mail | Senha |
+|---|---|---|
+| Admin | `admin@email.com` | `123456` |
+| Gestor | `gestor@dda.local` | `123456` |
+| Operador | `operador@dda.local` | `123456` |
+
+O gestor e o operador fazem parte dos dados de demonstração. Se o admin já existir, a senha dele não é trocada. Os
+outros usuários entram por **convite**, gerado pelo admin na tela de usuários.
 
 ### Dados de demonstração
 
-Com o banco **vazio**, `SEED_DEMO_DATA=true` cria fabricantes, fornecedores, 10 pastilhas e cerca de 60 dias de
-movimentações (com alertas e compras), útil para apresentar os relatórios. Definindo também `SEED_DEMO_PASSWORD`, são
-criados `gestor@dda.local` (gestor) e `operador@dda.local` (operador) com essa senha.
+Na primeira vez que a API sobe com o banco vazio, ela cria fabricantes, fornecedores, 10 pastilhas e cerca de 60 dias
+de movimentações, com alertas e compras, além do gestor e do operador da tabela acima. Se o banco já tiver pastilhas,
+nada é criado. Para começar com o banco vazio, defina `SEED_DEMO_DATA=false` antes da primeira execução.
 
-### Testes
+Para apagar tudo e começar de novo, rode `docker compose down -v` (apaga o volume do banco) e suba outra vez.
+
+### Com o frontend
+
+Com a API no ar, rode o frontend (repositório **DDA-Stock**) com `npm install` e `npm run dev` e acesse
+<http://localhost:5173>. O Vite repassa as chamadas `/api` para a API na porta 8080, e o navegador enxerga o front e a
+API na mesma origem.
+
+## Por que o application-local.properties está no Git
+
+O arquivo `src/main/resources/application-local.properties` está no repositório de propósito. Ele guarda as senhas e o
+segredo do JWT usados para rodar o projeto na máquina de cada um. Num sistema real, esse arquivo ficaria fora do Git,
+porque qualquer pessoa com acesso ao código passaria a conhecer os segredos. Como este é um projeto da faculdade,
+decidimos versionar o arquivo para que a equipe e os professores consigam rodar a API sem configurar nada.
+
+Quando nenhum perfil é informado, a API usa esse perfil (`local`). Para trocar um valor sem editar o arquivo, defina a
+variável de ambiente de mesmo nome (tabela abaixo) ou copie o `.env.example` para `.env` e tire o `#` da linha.
+
+Em produção, rode com `SPRING_PROFILES_ACTIVE=prod`. Com isso o perfil local fica desligado, `DB_PASSWORD` e
+`JWT_SECRET` passam a ser obrigatórias, o cookie volta a exigir HTTPS e os dados de demonstração não são criados.
+
+## Problemas comuns
+
+- **Porta 8080 ocupada** (`Port 8080 was already in use` ou `port is already allocated`): outro programa está usando a
+  porta. No Mac ou no Linux, `lsof -nP -iTCP:8080 -sTCP:LISTEN` mostra qual é; no Windows, use
+  `netstat -ano | findstr :8080`. Se não der para parar esse programa, suba a API em outra porta: com Docker, coloque
+  `API_PORT=8081` num arquivo `.env` na raiz; pelo Maven, use `SERVER_PORT=8081`. No frontend, aponte o Vite para a
+  nova porta com `VITE_API_PROXY_TARGET=http://localhost:8081` no `.env` do DDA-Stock.
+- **Porta 5432 ocupada:** já existe um PostgreSQL instalado na máquina. Pare esse serviço ou troque o número da
+  esquerda em `"5432:5432"` no `docker-compose.yml` (pelo Maven, ajuste também o `DB_URL`).
+- **`password authentication failed for user "root"`:** o volume do banco foi criado antes com outra senha, e o
+  PostgreSQL só lê a senha quando cria o volume. Rode `docker compose down -v` para apagar o volume (os dados vão
+  junto) e suba de novo.
+- **Banco criado por uma versão antiga da API:** o Hibernate acrescenta as tabelas e colunas novas, mas os registros
+  antigos ficam sem os valores que elas esperam, e editar esses registros pode dar erro. Se o banco é de antes da
+  integração com o frontend, recrie com `docker compose down -v`.
+
+## Variáveis de ambiente
+
+Nenhuma é obrigatória para rodar na sua máquina. A última coluna mostra o valor usado quando a variável não existe.
+
+| Variável | Para que serve | Valor sem configurar (perfil local) |
+|---|---|---|
+| `DB_URL` | Endereço do PostgreSQL | `jdbc:postgresql://localhost:5432/metalurgica_db` |
+| `DB_USERNAME` / `DB_PASSWORD` | Usuário e senha do banco. O `docker-compose.yml` usa a mesma senha | `root` / `root` |
+| `JWT_SECRET` | Segredo que assina a sessão, com no mínimo 32 caracteres (ex.: `openssl rand -base64 48`) | o do perfil local |
+| `JWT_EXPIRATION_HOURS` | Validade da sessão, em horas | `24` |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Primeiro administrador, criado só se ainda não existir | `admin@email.com` / `123456` |
+| `FRONTEND_URL` | Endereço do frontend, usado nos links de convite e de nova senha | `http://localhost:5173` |
+| `CORS_ALLOWED_ORIGINS` | Origens liberadas no CORS, separadas por vírgula | o `FRONTEND_URL` |
+| `COOKIE_SECURE` | `true` faz o cookie da sessão exigir HTTPS | `false` (em produção, `true`) |
+| `COOKIE_SAME_SITE` | Use `None` só se o front e a API ficarem em domínios diferentes | `Strict` |
+| `SEED_DEMO_DATA` / `SEED_DEMO_PASSWORD` | Dados de demonstração e a senha do gestor e do operador de exemplo | `true` / `123456` |
+| `APP_TIMEZONE` | Fuso das datas. Só vale como variável de ambiente, o `.env` não muda o fuso | `America/Sao_Paulo` |
+| `SHOW_SQL` | Mostra o SQL no log | `true` (no Docker, `false`) |
+| `SERVER_PORT` | Porta da API quando ela roda pelo Maven | `8080` |
+| `API_PORT` | Porta da API no seu computador quando ela roda pelo Docker | `8080` |
+
+## Testes
 
 ```bash
 ./mvnw test
 ```
 
-Os testes usam o perfil `test` com banco H2 em memória, então não precisam do PostgreSQL. Incluem as regras de estoque
-(status, alertas, reposição, motivo × tipo), a cadeia de segurança (401/403, cookie, CSRF, CORS) e testes de API ponta a
-ponta em `src/test/.../api/` (aplicação inteira + requisições HTTP reais): CRUDs de pastilhas, fornecedores e fabricantes,
-fluxo completo da compra (criar → aprovar → receber → entrada no estoque), respostas 400/404/409/422, idempotência,
-versionamento e a documentação OpenAPI gerada.
-
-## Variáveis de ambiente
-
-| Variável | Obrigatória | Descrição |
-|---|---|---|
-| `DB_PASSWORD` | sim | Senha do PostgreSQL (também usada pelo `docker-compose.yml`) |
-| `DB_URL` / `DB_USERNAME` | não | Padrão `jdbc:postgresql://localhost:5432/metalurgica_db` / `root` |
-| `JWT_SECRET` | sim | Segredo do JWT, **mínimo de 32 caracteres** (ex.: `openssl rand -base64 48`) |
-| `JWT_EXPIRATION_HOURS` | não | Validade da sessão (padrão 24) |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | não | Primeiro administrador |
-| `FRONTEND_URL` | não | Endereço do frontend (padrão `http://localhost:5173`); usado nos links de convite e de redefinição de senha |
-| `CORS_ALLOWED_ORIGINS` | não | Origens liberadas, separadas por vírgula (padrão: `FRONTEND_URL`) |
-| `COOKIE_SECURE` | não | `true` (padrão) exige HTTPS; use `false` em desenvolvimento local |
-| `COOKIE_SAME_SITE` | não | `Strict` (padrão). Use `None` só se front e API estiverem em domínios diferentes |
-| `APP_TIMEZONE` | não | Fuso das datas (padrão `America/Sao_Paulo`) |
-| `SEED_DEMO_DATA` / `SEED_DEMO_PASSWORD` | não | Dados de demonstração (ver acima) |
+Os testes usam o perfil `test`, com banco H2 em memória, então não precisam do PostgreSQL nem do Docker. Eles cobrem as
+regras de estoque (situação, alertas, reposição e motivo × tipo) e a cadeia de segurança (401/403, cookie, CSRF e
+CORS). Em `src/test/.../api/` ficam os testes de ponta a ponta, que sobem a aplicação inteira e fazem requisições HTTP
+reais: cadastros, o fluxo completo da compra (criar, aprovar, receber e lançar a entrada no estoque), as respostas
+400/404/409/422, a idempotência, o versionamento e a documentação OpenAPI.
 
 ## Autenticação e segurança
 
@@ -146,6 +222,9 @@ Listas paginadas seguem o formato `{ "content": [...], "page": { "size", "number
 Os CSV usam `;`, vírgula decimal e BOM UTF-8 (abrem direto no Excel).
 
 ## Produção
+
+Rode com `SPRING_PROFILES_ACTIVE=prod` e defina pelo menos `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (um
+segredo novo, diferente do que está no Git) e `FRONTEND_URL`.
 
 O cookie `SameSite=Strict` exige que front e API estejam no **mesmo site**. O jeito mais simples é servir o build do
 frontend e a API atrás do mesmo domínio, por exemplo com nginx:

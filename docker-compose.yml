@@ -1,4 +1,5 @@
-version: '3.8'
+# Banco e API juntos: docker compose up --build
+# Só o banco, para rodar a API pelo Maven ou pela IDE: docker compose up -d db-estoque
 
 services:
   db-estoque:
@@ -7,12 +8,31 @@ services:
     environment:
       POSTGRES_DB: metalurgica_db
       POSTGRES_USER: root
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-root}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d metalurgica_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
+
+  api:
+    build: .
+    container_name: api-estoque
+    depends_on:
+      db-estoque:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db-estoque:5432/metalurgica_db
+      DB_PASSWORD: ${DB_PASSWORD:-root}
+      SHOW_SQL: "false"
+    ports:
+      # API_PORT troca a porta no seu computador, se a 8080 estiver ocupada
+      - "${API_PORT:-8080}:8080"
 
 volumes:
   postgres_data:
