@@ -23,7 +23,8 @@ public class Notification {
     @JoinColumn(name="user_id", nullable = false)
     private User user;
 
-    @Column(nullable = false)
+    // "read" é palavra reservada no MySQL e no MariaDB: as crases fazem o Hibernate pôr o nome entre aspas.
+    @Column(name = "`read`", nullable = false)
     private boolean read;
 
     @CreatedDate
